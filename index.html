@@ -5,75 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f4f4f1" />
   <title>ROUNDWORKS — Human Flow</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141414'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23f4f4f1' stroke-width='3.5'/%3E%3Cg transform='rotate(-15 32 32)' fill='%23f4f4f1'%3E%3Crect x='30' y='15' width='4' height='34' rx='1.5'/%3E%3Crect x='15' y='30' width='34' height='4' rx='1.5'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23141414' stroke='%23f4f4f1' stroke-width='2.5'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Главное меню -->
-  <div class="main-menu-overlay" id="main-menu">
-    <div class="main-menu-card">
-      <div class="menu-top-bar">
-        <div class="brand">
-          <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
-          <span class="brand-copy"><strong>ROUNDWORKS</strong><small>HUMAN FLOW COMPANY</small></span>
-        </div>
-        <span class="menu-badge" id="menu-profile-badge">● LOCAL PROFILE</span>
-      </div>
-
-      <div class="menu-hero">
-        <span class="eyebrow">SIMULATION SYSTEM <span class="eyebrow-line"></span> BUILD 0.8</span>
-        <h1>Управление<br /><span>потоком людей.</span></h1>
-        <p>Вращай вход, автоматизируй пропускную способность комплекса и проведи всё человечество через систему.</p>
-      </div>
-
-      <div class="menu-save-preview" id="menu-save-preview" hidden>
-        <div class="menu-save-head">
-          <span>СОХРАНЁННЫЙ ПРОГРЕСС</span>
-          <strong id="menu-stage-label">STAGE 01</strong>
-        </div>
-        <div class="menu-save-metrics">
-          <div>
-            <small>КАССА</small>
-            <b id="menu-money">$0</b>
-          </div>
-          <div>
-            <small>ПРОПУЩЕНО</small>
-            <b id="menu-admitted">0</b>
-          </div>
-        </div>
-      </div>
-
-      <div class="menu-actions">
-        <button class="menu-primary-btn" id="menu-continue-btn">
-          <span>
-            <strong id="menu-continue-title">НАЧАТЬ ИГРУ</strong>
-            <small id="menu-continue-sub">ЗАПУСТИТЬ КОМПЛЕКС</small>
-          </span>
-          <span class="menu-arrow">→</span>
-        </button>
-
-        <div class="menu-secondary-row">
-          <button class="menu-secondary-btn" id="menu-sound-btn" type="button">
-            <span>ЗВУК</span>
-            <strong id="menu-sound-state">ВЫКЛ.</strong>
-          </button>
-          <button class="menu-secondary-btn" id="menu-new-btn" type="button" hidden>
-            <span>НОВАЯ ИГРА</span>
-            <strong>СБРОС</strong>
-          </button>
-        </div>
-      </div>
-
-      <div class="menu-footer">
-        <span>ROUNDWORKS CORP.</span>
-        <span>EST. 2026</span>
-      </div>
-    </div>
-  </div>
-
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#" id="brand-menu-btn" aria-label="ROUNDWORKS Главное меню" title="В главное меню">
+      <a class="brand" href="#" aria-label="ROUNDWORKS home">
         <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
         <span class="brand-copy"><strong>ROUNDWORKS</strong><small>HUMAN FLOW COMPANY</small></span>
       </a>
@@ -181,7 +118,7 @@
     </section>
     <section class="tab-page content-page" id="page-upgrades"><div class="page-heading"><div><span class="eyebrow">COMPANY DEVELOPMENT</span><h1>Развитие <span>компании</span></h1><p>Покупай улучшения, автоматизируй вход и повышай прибыль.</p></div><div class="page-stamp">R&D / 003</div></div><div id="upgrade-mount"></div></section>
     <section class="tab-page content-page" id="page-stats"><div class="page-heading"><div><span class="eyebrow">COMPANY ANALYTICS</span><h1>Статистика <span>компании</span></h1><p>Основные показатели работы комплекса в реальном времени.</p></div><div class="page-stamp">DATA / 004</div></div><div class="stats-grid"><article class="stat-card"><span>ПРОПУЩЕНО ЛЮДЕЙ</span><strong id="stats-admitted">0</strong></article><article class="stat-card"><span>ТЕКУЩАЯ ОЧЕРЕДЬ</span><strong id="stats-queue">0</strong></article><article class="stat-card"><span>ДОХОД / СЕК</span><strong id="stats-income">$0.00</strong></article><article class="stat-card"><span>БАЛАНС</span><strong id="stats-money">$0</strong></article><article class="stat-card"><span>СКОРОСТЬ ПОТОКА</span><strong id="stats-rate">0.0 / сек</strong></article><article class="stat-card"><span>ЦЕЛЬ</span><strong>8,2 млрд</strong></article></div></section>
-    <footer class="site-footer"><span>ROUNDWORKS INC. <span class="footer-dot">●</span> HUMAN FLOW DIVISION</span><span>ВСЕ ЛЮДИ — ВНУТРИ.</span><span>BUILD 0.8.0</span></footer>
+    <footer class="site-footer"><span>ROUNDWORKS INC. <span class="footer-dot">●</span> HUMAN FLOW DIVISION</span><span>ВСЕ ЛЮДИ — ВНУТРИ.</span><span>BUILD 0.5.0</span></footer>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -189,15 +126,14 @@
   <div class="modal-backdrop" id="settings-modal" hidden>
     <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="modal-head"><div><span class="eyebrow">SYSTEM CONFIGURATION</span><h2 id="settings-title">Настройки</h2></div><button class="icon-button modal-close" id="settings-close" aria-label="Закрыть">×</button></div>
-      <div class="setting-row"><div><strong>Звуковые эффекты</strong><small>Механика двери, монеты и клики интерфейса</small></div><label class="switch"><input id="sound-setting-toggle" type="checkbox"><span></span></label></div>
       <div class="setting-row"><div><strong>Показывать подсказку</strong><small>Подсказка по вращению на игровом поле</small></div><label class="switch"><input id="hint-toggle" type="checkbox" checked><span></span></label></div>
       <div class="setting-row"><div><strong>Сниженная нагрузка</strong><small>Меньше визуальных частиц</small></div><label class="switch"><input id="performance-toggle" type="checkbox"><span></span></label></div>
       <div class="save-panel">
         <div class="save-panel-head"><div><strong>Сохранение игры</strong><small id="save-detail">Автосохранение каждые 5 секунд</small></div><span class="save-indicator" id="save-indicator">● ЛОКАЛЬНО</span></div>
         <div class="save-actions"><button class="save-action primary" id="save-now-button">СОХРАНИТЬ СЕЙЧАС</button><button class="save-action" id="export-save-button">ЭКСПОРТ ФАЙЛА</button><button class="save-action" id="import-save-button">ЗАГРУЗИТЬ ФАЙЛ</button><input id="import-save-file" type="file" accept="application/json,.json" hidden></div>
-        <p class="save-help">Прогресс автоматически хранится в этом браузере и синхронизируется с аккаунтом Telegram.</p>
+        <p class="save-help">Прогресс автоматически хранится в этом браузере. Экспортируй файл, чтобы перенести игру на другой компьютер или создать резервную копию.</p>
       </div>
-      <div class="modal-actions"><button class="save-action" id="open-main-menu-btn" type="button">ГЛАВНОЕ МЕНЮ</button><button class="danger-button" id="reset-button">СБРОСИТЬ ПРОГРЕСС</button><button class="primary-button" id="settings-done">ГОТОВО</button></div>
+      <div class="modal-actions"><button class="danger-button" id="reset-button">СБРОСИТЬ ПРОГРЕСС</button><button class="primary-button" id="settings-done">ГОТОВО</button></div>
       <p class="modal-footnote">Автосохранение в браузере и синхронизация с Render PostgreSQL.</p>
     </section>
   </div>
