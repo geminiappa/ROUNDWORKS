@@ -15,7 +15,3 @@ services:
         fromDatabase:
           name: roundworks-db
           property: connectionString
-      - key: BOT_TOKEN
-        sync: false
-      - key: WEBAPP_URL
-        sync: false
