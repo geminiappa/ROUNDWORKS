@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f4f4f1" />
+  <title>ROUNDWORKS — Human Flow</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="ROUNDWORKS home">
+        <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
+        <span class="brand-copy"><strong>ROUNDWORKS</strong><small>HUMAN FLOW COMPANY</small></span>
+      </a>
+      <div class="topbar-center"><span class="live-dot"></span> СИСТЕМА РАБОТАЕТ <span class="top-separator">/</span> <span id="save-status">АВТОСОХРАНЕНИЕ</span></div>
+      <div class="topbar-actions">
+        <button class="icon-button" id="sound-toggle" title="Звук" aria-label="Звук"><span class="sound-icon">◖</span></button>
+        <button class="icon-button" id="settings-open" title="Настройки" aria-label="Настройки">⚙</button>
+      </div>
+    </header>
+
+    <nav class="tabbar" aria-label="Разделы игры">
+      <button class="tab-button active" data-tab="overview">◉ <span>Обзор</span></button>
+      <button class="tab-button" data-tab="city">▦ <span>Город</span></button>
+      <button class="tab-button" data-tab="transport">▰ <span>Транспорт</span></button>
+      <button class="tab-button" data-tab="upgrades">↗ <span>Развитие</span></button>
+      <button class="tab-button" data-tab="stats">▤ <span>Статистика</span></button>
+    </nav>
+    <main class="tab-page active" id="page-overview">
+    <main class="main-layout">
+      <section class="game-column">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">ОБЪЕКТ 001 <span class="eyebrow-line"></span> <span id="location-label">ГОРОДСКОЙ КОМПЛЕКС</span></div>
+            <h1>Целый город.<br /><span>Миллиарды людей.</span></h1>
+          </div>
+          <div class="stage-stamp"><span>STAGE</span><strong id="stage-number">01</strong></div>
+        </div>
+
+        <div class="world-card">
+          <div class="world-topline">
+            <div class="world-label"><span class="pulse-dot"></span> <span>ВРАЩАЮЩИЙСЯ ВХОД</span></div>
+            <div class="world-coords">CAM 01 <span>·</span> 3D / ISOMETRIC</div>
+          </div>
+          <div class="canvas-wrap" id="canvas-wrap">
+            <div id="world" aria-label="Трёхмерное игровое поле"></div>
+            <div class="canvas-hint" id="canvas-hint"><span class="hint-mouse">↻</span><span>ЗАЖМИ И ПРОВЕДИ ПО КРУГУ,<br />ЧТОБЫ ВРАЩАТЬ ДВЕРЬ</span></div>
+            <div class="canvas-bottom-label"><span>ВХОДЯЩИЙ ПОТОК</span><span class="bottom-label-line"></span><span>ВЫХОД</span></div>
+          </div>
+          <div class="world-footer">
+            <div class="world-stat"><span class="mini-square"></span><span>ОЧЕРЕДЬ</span><strong id="queue-count">24</strong></div>
+            <div class="world-stat"><span class="mini-square filled"></span><span>В ПРОХОДЕ</span><strong id="inside-count">0</strong></div>
+            <div class="world-stat"><span class="mini-square outline"></span><span>СКОРОСТЬ</span><strong id="rpm-value">0.00 <small>об/с</small></strong></div>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="spin-button" id="spin-button"><span class="spin-symbol">↻</span><span><strong>ПРОКРУТИТЬ</strong><small>ДОБАВИТЬ ИМПУЛЬС</small></span><kbd>SPACE</kbd></button>
+          <div class="action-note"><span class="note-icon">i</span><span>Двигай курсор по окружности двери. Чем быстрее вращение — тем больше людей проходит за один оборот.</span></div>
+        </div>
+
+        <div class="progress-card">
+          <div class="progress-top"><div><span class="eyebrow">ГЛОБАЛЬНАЯ ЦЕЛЬ</span><strong>Пропустить всё человечество</strong></div><div class="progress-numbers"><strong id="goal-percent">0%</strong><span id="goal-count">0 / 8 200 000 000 чел.</span></div></div>
+          <div class="progress-track" role="progressbar" aria-label="Глобальная цель: пропустить всё человечество" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="goal-progress"></div><div class="progress-tick"></div></div>
+          <div class="progress-bottom"><span>НАЧАЛО ПУТИ</span><span>8 200 000 000 ЧЕЛОВЕК</span></div>
+        </div>
+      </section>
+
+      <aside class="management-column">
+        <section class="finance-card">
+          <div class="finance-head"><span class="eyebrow">КАССА КОМПАНИИ</span><span class="finance-chip"><span class="live-dot"></span> LIVE</span></div>
+          <div class="money-line"><span class="currency">$</span><strong id="money-value">0</strong></div>
+          <div class="finance-bottom"><span>ДОХОД</span><strong id="income-value">+$0.00 / сек</strong></div>
+          <div class="finance-divider"></div>
+          <div class="finance-metrics"><div><span>ПРОПУЩЕНО</span><strong id="admitted-value">0</strong></div><div><span>ПОСЕТИТЕЛИ / СЕК</span><strong id="visitor-rate">0.5</strong></div></div>
+        </section>
+
+        <section class="upgrade-section">
+          <div class="upgrade-heading"><div><span class="eyebrow">РАЗВИТИЕ</span><h2>Улучшения</h2></div><span class="upgrade-count" id="upgrade-count">0 / 7</span></div>
+          <div class="upgrade-list" id="upgrade-list">
+            <button class="upgrade-card" data-upgrade="promotion"><span class="upgrade-icon">↗</span><span class="upgrade-info"><strong>Реклама</strong><small>Больше людей в очереди</small><span class="upgrade-level">УРОВЕНЬ <b>0</b></span></span><span class="upgrade-buy"><b>$20</b><small>КУПИТЬ ↗</small></span></button>
+            <button class="upgrade-card" data-upgrade="gear"><span class="upgrade-icon">⚙</span><span class="upgrade-info"><strong>Шестерни</strong><small>Ускоряют вращение</small><span class="upgrade-level">УРОВЕНЬ <b>0</b></span></span><span class="upgrade-buy"><b>$45</b><small>КУПИТЬ ↗</small></span></button>
+            <button class="upgrade-card" data-upgrade="autodrive"><span class="upgrade-icon">⟳</span><span class="upgrade-info"><strong>Автопривод</strong><small>Дверь крутится сама</small><span class="upgrade-level">НЕ УСТАНОВЛЕН</span></span><span class="upgrade-buy"><b>$80</b><small>КУПИТЬ ↗</small></span></button>
+            <button class="upgrade-card" data-upgrade="door"><span class="upgrade-icon">◉</span><span class="upgrade-info"><strong>Расширение двери</strong><small>Больше места внутри</small><span class="upgrade-level">УРОВЕНЬ <b>0</b></span></span><span class="upgrade-buy"><b>$70</b><small>КУПИТЬ ↗</small></span></button>
+            <button class="upgrade-card" data-upgrade="blades"><span class="upgrade-icon">✳</span><span class="upgrade-info"><strong>Новые лопасти</strong><small>Больше людей за оборот</small><span class="upgrade-level">4 ЛОПАСТИ</span></span><span class="upgrade-buy"><b>$90</b><small>КУПИТЬ ↗</small></span></button>
+            <button class="upgrade-card" data-upgrade="group"><span class="upgrade-icon">▦</span><span class="upgrade-info"><strong>Групповой вход</strong><small>Пропускать группами</small><span class="upgrade-level">ГРУППА ×1</span></span><span class="upgrade-buy"><b>$130</b><small>КУПИТЬ ↗</small></span></button>
+            <button class="upgrade-card" data-upgrade="ticket"><span class="upgrade-icon">＄</span><span class="upgrade-info"><strong>Цена входа</strong><small>Больше денег за человека</small><span class="upgrade-level">$1.00 / ЧЕЛ.</span></span><span class="upgrade-buy"><b>$120</b><small>КУПИТЬ ↗</small></span></button>
+          </div>
+        </section>
+
+        <section class="company-card">
+          <div class="company-title"><span class="eyebrow">ВАША КОМПАНИЯ</span><span class="company-status">ЧАСТНАЯ</span></div>
+          <div class="company-row"><span>Мощность двери</span><strong id="capacity-value">2 чел. / оборот</strong></div>
+          <div class="company-row"><span>Стоимость входа</span><strong id="ticket-value">$1.00</strong></div>
+          <div class="company-row"><span>Автоматизация</span><strong id="automation-value">ВЫКЛ.</strong></div>
+          <div class="company-bottom"><span>ROUNDWORKS CORP.</span><span>EST. 2026</span></div>
+        </section>
+      </aside>
+    </main>
+    </main>
+    <section class="tab-page content-page" id="page-city">
+      <div class="page-heading"><div><span class="eyebrow">URBAN DEVELOPMENT</span><h1>Городская <span>инфраструктура</span></h1><p>Расширяй территорию, открывай новые входы и увеличивай пропускную способность комплекса.</p></div><div class="page-stamp">CITY / 001</div></div>
+      <div class="feature-grid">
+        <article class="feature-card"><div class="feature-icon">▥</div><h3>Главный комплекс</h3><p>Центральное здание с основной вращающейся дверью и зоной ожидания.</p><strong>РАБОТАЕТ</strong></article>
+        <article class="feature-card"><div class="feature-icon">▦</div><h3>Северный терминал</h3><p>Дополнительный вход для распределения потока посетителей.</p><strong>ОТКРЫТ</strong></article>
+        <article class="feature-card"><div class="feature-icon">▤</div><h3>Южный терминал</h3><p>Второй боковой вход. Помогает разгрузить центральную очередь.</p><strong>ОТКРЫТ</strong></article>
+        <article class="feature-card locked"><div class="feature-icon">＋</div><h3>Новый квартал</h3><p>Следующий участок для расширения города и новых зданий.</p><strong>СКОРО</strong></article>
+      </div>
+      <div class="wide-info-card"><div><span class="eyebrow">ПЛАН РАСШИРЕНИЯ</span><h2>От комплекса к мегаполису</h2><p>Увеличивай поток посетителей, развивай транспорт и открывай новые районы по мере роста компании.</p></div><div class="city-metrics"><div><b>4</b><small>ЗДАНИЯ</small></div><div><b>3</b><small>ВХОДА</small></div><div><b>1 200</b><small>ВИЗУАЛЬНЫХ ЖИТЕЛЕЙ</small></div></div></div>
+    </section>
+    <section class="tab-page content-page" id="page-transport">
+      <div class="page-heading"><div><span class="eyebrow">MOBILITY NETWORK</span><h1>Транспортная <span>сеть</span></h1><p>Автобусы доставляют людей к городскому комплексу, а пешеходные маршруты распределяют поток между входами.</p></div><div class="page-stamp">TRANSIT / 002</div></div>
+      <div class="transport-overview"><div class="transport-number"><strong id="bus-count">2</strong><span>АВТОБУСА НА ЛИНИИ</span></div><div class="transport-number"><strong>2</strong><span>МАРШРУТА</span></div><div class="transport-number"><strong>1 200</strong><span>ПЕШЕХОДОВ В ГОРОДЕ</span></div></div>
+      <div class="feature-grid"><article class="feature-card"><div class="feature-icon">▰</div><h3>Маршрут А — Центр</h3><p>Кольцевой маршрут вдоль главной улицы. Автобусы непрерывно курсируют по дороге.</p><strong class="route-live">● АКТИВЕН</strong></article><article class="feature-card"><div class="feature-icon">▰</div><h3>Маршрут B — Восток</h3><p>Подвоз пассажиров к боковым входам комплекса.</p><strong class="route-live">● АКТИВЕН</strong></article></div>
+      <div class="wide-info-card"><div><span class="eyebrow">УПРАВЛЕНИЕ</span><h2>Автобусный парк</h2><p>Увеличивай скорость движения и количество транспорта для более плотного потока пассажиров.</p></div><button class="primary-button" id="add-bus-button">ДОБАВИТЬ АВТОБУС · $250</button></div>
+    </section>
+    <section class="tab-page content-page" id="page-upgrades"><div class="page-heading"><div><span class="eyebrow">COMPANY DEVELOPMENT</span><h1>Развитие <span>компании</span></h1><p>Покупай улучшения, автоматизируй вход и повышай прибыль.</p></div><div class="page-stamp">R&D / 003</div></div><div id="upgrade-mount"></div></section>
+    <section class="tab-page content-page" id="page-stats"><div class="page-heading"><div><span class="eyebrow">COMPANY ANALYTICS</span><h1>Статистика <span>компании</span></h1><p>Основные показатели работы комплекса в реальном времени.</p></div><div class="page-stamp">DATA / 004</div></div><div class="stats-grid"><article class="stat-card"><span>ПРОПУЩЕНО ЛЮДЕЙ</span><strong id="stats-admitted">0</strong></article><article class="stat-card"><span>ТЕКУЩАЯ ОЧЕРЕДЬ</span><strong id="stats-queue">0</strong></article><article class="stat-card"><span>ДОХОД / СЕК</span><strong id="stats-income">$0.00</strong></article><article class="stat-card"><span>БАЛАНС</span><strong id="stats-money">$0</strong></article><article class="stat-card"><span>СКОРОСТЬ ПОТОКА</span><strong id="stats-rate">0.0 / сек</strong></article><article class="stat-card"><span>ЦЕЛЬ</span><strong>8,2 млрд</strong></article></div></section>
+    <footer class="site-footer"><span>ROUNDWORKS INC. <span class="footer-dot">●</span> HUMAN FLOW DIVISION</span><span>ВСЕ ЛЮДИ — ВНУТРИ.</span><span>BUILD 0.5.0</span></footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="settings-modal" hidden>
+    <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head"><div><span class="eyebrow">SYSTEM CONFIGURATION</span><h2 id="settings-title">Настройки</h2></div><button class="icon-button modal-close" id="settings-close" aria-label="Закрыть">×</button></div>
+      <div class="setting-row"><div><strong>Показывать подсказку</strong><small>Подсказка по вращению на игровом поле</small></div><label class="switch"><input id="hint-toggle" type="checkbox" checked><span></span></label></div>
+      <div class="setting-row"><div><strong>Сниженная нагрузка</strong><small>Меньше визуальных частиц</small></div><label class="switch"><input id="performance-toggle" type="checkbox"><span></span></label></div>
+      <div class="save-panel">
+        <div class="save-panel-head"><div><strong>Сохранение игры</strong><small id="save-detail">Автосохранение каждые 5 секунд</small></div><span class="save-indicator" id="save-indicator">● ЛОКАЛЬНО</span></div>
+        <div class="save-actions"><button class="save-action primary" id="save-now-button">СОХРАНИТЬ СЕЙЧАС</button><button class="save-action" id="export-save-button">ЭКСПОРТ ФАЙЛА</button><button class="save-action" id="import-save-button">ЗАГРУЗИТЬ ФАЙЛ</button><input id="import-save-file" type="file" accept="application/json,.json" hidden></div>
+        <p class="save-help">Прогресс автоматически хранится в этом браузере. Экспортируй файл, чтобы перенести игру на другой компьютер или создать резервную копию.</p>
+      </div>
+      <div class="modal-actions"><button class="danger-button" id="reset-button">СБРОСИТЬ ПРОГРЕСС</button><button class="primary-button" id="settings-done">ГОТОВО</button></div>
+      <p class="modal-footnote">Автосохранение в браузере и синхронизация с Render PostgreSQL.</p>
+    </section>
+  </div>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
