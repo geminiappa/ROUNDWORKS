@@ -4,13 +4,40 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   'use strict';
 
   const GOAL = 8_200_000_000;
-  const SAVE_KEY = 'roundworks-save-v1';
+  const tg = window.Telegram?.WebApp || null;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    try {
+      tg.setHeaderColor?.('#f3f3f0');
+      tg.setBackgroundColor?.('#f3f3f0');
+    } catch (_) {}
+  }
+
+  const tgUser = tg?.initDataUnsafe?.user || null;
+  const SAVE_KEY = tgUser ? `roundworks-save-tg-${tgUser.id}` : 'roundworks-save-v1';
   const CLOUD_ID_KEY = 'roundworks-cloud-player-v1';
   const CLOUD_TOKEN_KEY = 'roundworks-cloud-token-v1';
   const API_BASE = (window.ROUNDWORKS_API_URL || '').replace(/\/$/, '');
-  const cloudPlayerId = (() => { let v=localStorage.getItem(CLOUD_ID_KEY); if(!v){v=crypto.randomUUID();localStorage.setItem(CLOUD_ID_KEY,v);} return v; })();
-  const cloudToken = (() => { let v=localStorage.getItem(CLOUD_TOKEN_KEY); if(!v){v=crypto.randomUUID()+crypto.randomUUID();localStorage.setItem(CLOUD_TOKEN_KEY,v);} return v; })();
+  const cloudPlayerId = (() => {
+    if (tgUser?.id) return `tg_${tgUser.id}`;
+    let v = localStorage.getItem(CLOUD_ID_KEY);
+    if (!v) { v = crypto.randomUUID(); localStorage.setItem(CLOUD_ID_KEY, v); }
+    return v;
+  })();
+  const cloudToken = (() => {
+    let v = localStorage.getItem(CLOUD_TOKEN_KEY);
+    if (!v) { v = crypto.randomUUID() + crypto.randomUUID(); localStorage.setItem(CLOUD_TOKEN_KEY, v); }
+    return v;
+  })();
   let cloudSaveBusy = false;
+
+  function authHeaders(extra = {}) {
+    const headers = { ...extra, 'X-Save-Token': cloudToken };
+    if (tg?.initData) headers['X-Telegram-Init-Data'] = tg.initData;
+    return headers;
+  }
+
   const QUEUE_SPACING = 0.74;
   const DOOR_RADIUS = 2.08;
   const MAX_DOOR_PEOPLE = 12;
@@ -718,42 +745,74 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
       return false;
     }
   }
+
   async function syncCloudSave(serialized = localStorage.getItem(SAVE_KEY), showMessage = false) {
     if (!serialized || cloudSaveBusy) return;
     cloudSaveBusy = true;
     try {
-      const response = await fetch(`${API_BASE}/api/save`, { method:'PUT', headers:{'Content-Type':'application/json','X-Save-Token':cloudToken}, body:JSON.stringify({playerId:cloudPlayerId,save:JSON.parse(serialized)}) });
+      const response = await fetch(`${API_BASE}/api/save`, {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ playerId: cloudPlayerId, save: JSON.parse(serialized) })
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      if ($('save-status')) $('save-status').textContent='ОБЛАКО СИНХРОНИЗИРОВАНО';
-      if ($('save-indicator')) { $('save-indicator').textContent='● ОБЛАКО'; $('save-indicator').classList.add('saved'); }
-      if ($('save-detail')) $('save-detail').textContent='Render PostgreSQL · '+new Date().toLocaleTimeString('ru-RU');
-      if (showMessage) showToast('ПРОГРЕСС СОХРАНЁН В RENDER');
-    } catch(e) {
-      console.info('Render API недоступен; локальное сохранение оставлено.',e);
-      if ($('save-status')) $('save-status').textContent='ЛОКАЛЬНО СОХРАНЕНО';
-      if ($('save-indicator')) { $('save-indicator').textContent='● ТОЛЬКО ЛОКАЛЬНО'; $('save-indicator').classList.remove('saved'); }
-      if ($('save-detail')) $('save-detail').textContent='Облако не подключено — локальная копия в безопасности';
-    } finally { cloudSaveBusy=false; }
+      if ($('save-status')) $('save-status').textContent = tgUser ? `TG · @${tgUser.username || tgUser.id}` : 'ОБЛАКО СИНХРОНИЗИРОВАНО';
+      if ($('save-indicator')) { $('save-indicator').textContent = tgUser ? '● TELEGRAM CLOUD' : '● ОБЛАКО'; $('save-indicator').classList.add('saved'); }
+      if ($('save-detail')) $('save-detail').textContent = 'PostgreSQL · ' + new Date().toLocaleTimeString('ru-RU');
+      if (showMessage) showToast('ПРОГРЕСС СОХРАНЁН В ОБЛАКО');
+    } catch (e) {
+      console.info('Render API недоступен; локальное сохранение оставлено.', e);
+      if ($('save-status')) $('save-status').textContent = 'ЛОКАЛЬНО СОХРАНЕНО';
+      if ($('save-indicator')) { $('save-indicator').textContent = '● ТОЛЬКО ЛОКАЛЬНО'; $('save-indicator').classList.remove('saved'); }
+      if ($('save-detail')) $('save-detail').textContent = 'Облако не подключено — локальная копия в безопасности';
+    } finally {
+      cloudSaveBusy = false;
+    }
   }
 
   async function loadCloudSave() {
     try {
-      const response=await fetch(`${API_BASE}/api/save/${encodeURIComponent(cloudPlayerId)}`,{headers:{'X-Save-Token':cloudToken}});
-      if(response.status===404){const local=localStorage.getItem(SAVE_KEY);if(local)await syncCloudSave(local);return;}
-      if(!response.ok)throw new Error(`HTTP ${response.status}`);
-      const payload=await response.json();
-      if(!payload.save || payload.save.app!=='ROUNDWORKS')return;
-      const local=localStorage.getItem(SAVE_KEY);let lt=0;try{lt=Number(JSON.parse(local||'{}').savedAt||0)}catch{}
-      if(Number(payload.save.savedAt||0)>lt){
-        const incoming=payload.save.state;if(!incoming)return;const base=freshState();
-        Object.keys(base).filter(k=>!['passengers','popups','queueAdvance'].includes(k)).forEach(k=>{if(incoming[k]!==undefined)base[k]=incoming[k]});
-        state={...base,passengers:[],popups:[],queueAdvance:0};state.money=Math.max(0,Number(state.money)||0);state.admitted=clamp(Number(state.admitted)||0,0,GOAL);state.waiting=Math.max(0,Number(state.waiting)||0);
-        state.blades=clamp(Number(state.blades)||4,4,24);state.group=clamp(Number(state.group)||1,1,64);state.ticket=Math.max(1,Number(state.ticket)||1);
-        localStorage.setItem(SAVE_KEY,JSON.stringify(payload.save));rebuildBlades();doorBase.scale.setScalar(getDoorScale());updateQueueVisuals(0);updateUI();setSettings();showToast('ОБЛАЧНОЕ СОХРАНЕНИЕ ЗАГРУЖЕНО');
-      } else if(local) await syncCloudSave(local);
-      if($('save-status'))$('save-status').textContent='ОБЛАКО СИНХРОНИЗИРОВАНО';
-      if($('save-indicator')){$('save-indicator').textContent='● ОБЛАКО';$('save-indicator').classList.add('saved')}
-    } catch(e) { console.info('Render недоступен — работаем с локальным сохранением.',e); }
+      const response = await fetch(`${API_BASE}/api/save/${encodeURIComponent(cloudPlayerId)}`, {
+        headers: authHeaders()
+      });
+      if (response.status === 404) {
+        const local = localStorage.getItem(SAVE_KEY);
+        if (local) await syncCloudSave(local);
+        return;
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      if (!payload.save || payload.save.app !== 'ROUNDWORKS') return;
+      const local = localStorage.getItem(SAVE_KEY);
+      let lt = 0;
+      try { lt = Number(JSON.parse(local || '{}').savedAt || 0); } catch {}
+      if (Number(payload.save.savedAt || 0) > lt) {
+        const incoming = payload.save.state;
+        if (!incoming) return;
+        const base = freshState();
+        Object.keys(base).filter(k => !['passengers', 'popups', 'queueAdvance'].includes(k)).forEach(k => { if (incoming[k] !== undefined) base[k] = incoming[k]; });
+        state = { ...base, passengers: [], popups: [], queueAdvance: 0 };
+        state.money = Math.max(0, Number(state.money) || 0);
+        state.admitted = clamp(Number(state.admitted) || 0, 0, GOAL);
+        state.waiting = Math.max(0, Number(state.waiting) || 0);
+        state.blades = clamp(Number(state.blades) || 4, 4, 24);
+        state.group = clamp(Number(state.group) || 1, 1, 64);
+        state.ticket = Math.max(1, Number(state.ticket) || 1);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(payload.save));
+        rebuildBlades();
+        doorBase.scale.setScalar(getDoorScale());
+        updateQueueVisuals(0);
+        updateUI();
+        setSettings();
+        showToast('ОБЛАЧНОЕ СОХРАНЕНИЕ ЗАГРУЖЕНО');
+      } else if (local) {
+        await syncCloudSave(local);
+      }
+      if ($('save-status')) $('save-status').textContent = tgUser ? `TG · @${tgUser.username || tgUser.id}` : 'ОБЛАКО СИНХРОНИЗИРОВАНО';
+      if ($('save-indicator')) { $('save-indicator').textContent = tgUser ? '● TELEGRAM CLOUD' : '● ОБЛАКО'; $('save-indicator').classList.add('saved'); }
+    } catch (e) {
+      console.info('Render недоступен — работаем с локальным сохранением.', e);
+    }
   }
 
   function exportSave() {
