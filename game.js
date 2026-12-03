@@ -876,8 +876,12 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   function visitorRate() { return 0.65 * Math.pow(1.22, clamp(Number(state.promotion) || 0, 0, 30)); }
   function getPassengerCapacity() { return Math.min(72, BASE_DOOR_PEOPLE + Math.max(0, Number(state.door) || 0) * 2); }
   function seatsPerRotation() {
-    const baseCapacity = Math.max(2, Math.floor(state.blades / 2)) * state.group;
-    return Math.max(2, Math.round(baseCapacity * (1 + Math.max(0, state.door) * 0.02)));
+    // Every physical blade increases people-per-rotation; each group level
+    // multiplies the batch, while each door level improves flow efficiency.
+    const bladeSeats = Math.max(2, Math.min(22, Number(state.blades) || 4) - 2);
+    const groupMultiplier = Math.max(1, Number(state.group) || 1);
+    const doorEfficiency = 1 + Math.min(30, Math.max(0, Number(state.door) || 0)) * 0.05;
+    return bladeSeats * groupMultiplier * doorEfficiency;
   }
   function getCityPopulation() {
     const arrived = Math.max(24, Number(state.totalArrived) || 24);
@@ -1094,7 +1098,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     if ($('city-population')) $('city-population').textContent = cityPopulation;
     if ($('transport-population')) $('transport-population').textContent = cityPopulation;
     $('queue-count').textContent = formatNumber(state.waiting);
-    $('inside-count').textContent = state.passengers.length.toString();
+    $('inside-count').textContent = `${state.passengers.length}/${getPassengerCapacity()}`;
+    $('inside-count').title = `${state.passengers.length} из ${getPassengerCapacity()} мест занято`;
     $('visitor-rate').textContent = visitorRate().toFixed(1);
     $('rpm-value').innerHTML = `${(Math.abs(getEffectiveVelocity()) / (Math.PI * 2)).toFixed(2)} <small>об/с</small>`;
     // Точный прогресс: процент всегда вычисляется от реальной глобальной цели.
@@ -1114,7 +1119,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     progress.style.width = `${Math.max(0, Math.min(100, percent))}%`;
     progress.setAttribute('aria-valuenow', String(percent));
     progress.setAttribute('aria-valuetext', `${percentText} — ${exactCount} из ${exactGoal} человек`);
-    $('capacity-value').textContent = `${seatsPerRotation()} чел. / оборот`;
+    $('capacity-value').textContent = `≈${seatsPerRotation().toFixed(1)} чел. / оборот`;
     if ($('capacity-people')) $('capacity-people').textContent = `${getPassengerCapacity()} чел.`;
     $('ticket-value').textContent = `$${state.ticket.toFixed(2)}`;
     $('automation-value').textContent = state.autodrive ? 'ВКЛ.' : 'ВЫКЛ.';
@@ -1158,13 +1163,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
   function upgradeDescription(key) {
     if (key === 'promotion') return `Поток: ${visitorRate().toFixed(2)} чел. / сек`;
-    if (key === 'gear') return `Импульс +${Math.round(state.gear * 4.5)}% · инерция ×${(1 + state.gear * 0.12).toFixed(1)}`;
+    if (key === 'gear') return `Ручной импульс +${Math.round(state.gear * 4.5)}% · инерция ×${(1 + state.gear * 0.12).toFixed(1)} · авто ${getAutoVelocity().toFixed(2)} рад/с`;
     if (key === 'autodrive') return state.autodrive
       ? `Автоматически: ${getAutoEstimatedAdmissionRate().toFixed(2)} чел. / сек`
       : 'Автоматическая работа и офлайн-прогресс';
-    if (key === 'door') return `${getPassengerCapacity()} мест одновременно · ширина +${Math.round((getDoorScale() - 1) * 100)}%`;
-    if (key === 'blades') return `${seatsPerRotation()} чел. за оборот`;
-    if (key === 'group') return `Группа ×${state.group} · ${seatsPerRotation()} чел. за оборот`;
+    if (key === 'door') return `${getPassengerCapacity()} мест · поток +${Math.round((1.05 ** state.door - 1) * 100)}% · ширина +${Math.round((getDoorScale() - 1) * 100)}%`;
+    if (key === 'blades') return `${state.blades} лопастей · каждая новая добавляет место за оборот`;
+    if (key === 'group') return `Группа ×${state.group} · ${seatsPerRotation().toFixed(1)} чел. за оборот`;
     if (key === 'ticket') return `Выручка $ ${state.ticket.toFixed(2)} за человека`;
     return '';
   }
@@ -1228,7 +1233,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     const delta = normalizeAngle(angle - lastPointerAngle);
     const now = performance.now();
     const elapsed = Math.max(0.008, (now - lastPointerTime) / 1000);
-    if (Math.abs(delta) < 1.25) state.manualVelocity = clamp(state.manualVelocity + delta * 17, -11, 11);
+    if (Math.abs(delta) < 1.25) {
+      const gearMultiplier = 1 + Math.min(30, Math.max(0, Number(state.gear) || 0)) * 0.045;
+      const velocityLimit = 11 + Math.min(30, Math.max(0, Number(state.gear) || 0)) * 0.3;
+      state.manualVelocity = clamp(state.manualVelocity + delta * 17 * gearMultiplier, -velocityLimit, velocityLimit);
+    }
     lastPointerAngle = angle;
     lastPointerTime = now;
     event.preventDefault();
