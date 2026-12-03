@@ -238,6 +238,33 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   makeBuilding(8.5,-1.0,4.3,5.0,7.4,0xd0d0ca);
   makeBuilding(-8.0,4.0,3.5,2.5,3.0,0xe8e8e2);
   makeBuilding(8.0,4.0,3.5,2.5,4.0,0xdadad4);
+
+  const facilityModels={};
+  const facilityAnchors={extraGate:[-12,-1],security:[12,-1],rest:[-12,3.8],parking:[12,3.8]};
+  function updateFacilityModels(){
+    Object.values(facilityModels).forEach(group=>city.remove(group));
+    Object.keys(facilityModels).forEach(k=>delete facilityModels[k]);
+    Object.entries(facilityAnchors).forEach(([key,pos])=>{
+      const count=Math.min(4,state.buildings?.[key]||0);if(!count)return;
+      const group=new THREE.Group();group.position.set(pos[0],0,pos[1]);city.add(group);facilityModels[key]=group;
+      for(let n=0;n<count;n++){
+        const unit=new THREE.Group();unit.position.x=(n-(count-1)/2)*1.05;group.add(unit);
+        cityBox(key==='parking'?1.55:1.35,key==='extraGate'?1.35:1.8,key==='parking'?1.05:1.25,mats.white,0,.68,0,unit);
+        cityBox(1.48,.12,1.18,mats.dark,0,1.42,0,unit);
+        cityBox(1.2,.06,.07,mats.paleMetal,0,1.02,.64,unit);
+        cityBox(.34,.52,.035,glassMat,0,.68,.64,unit);
+        if(key==='extraGate'){
+          cityBox(.12,.95,.12,mats.metal,-.38,.5,0,unit);cityBox(.12,.95,.12,mats.metal,.38,.5,0,unit);
+        }else if(key==='parking'){
+          for(let p=0;p<3;p++)cityBox(.24,.025,.55,mats.line,-.48+p*.48,.08,0,unit);
+        }else if(key==='security'){
+          cityBox(.62,.06,.08,mats.metal,0,1.52,.02,unit);
+        }else{
+          cityBox(.62,.06,.08,mats.paleMetal,0,1.52,.02,unit);
+        }
+      }
+    });
+  }
   // Smaller side entrances make the complex feel like a multi-entrance facility.
   const sideEntrances=[];
   for(const x of [-6.0,6.0]){
@@ -637,8 +664,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     state.queueAdvance = Math.max(0, state.queueAdvance - dt * 1.55);
     visualQueue.forEach((person, i) => {
       const slot = pointOnQueue(i * QUEUE_SPACING + state.queueAdvance);
-      person.position.x = slot.x;
-      person.position.z = slot.z;
+      person.position.x = slot.x + Math.sin(performance.now()*0.0008+i*1.73)*0.035;
+      person.position.z = slot.z + Math.cos(performance.now()*0.00065+i*1.31)*0.025;
       person.rotation.y = slot.yaw;
       animateHuman(person, dt, 0.08 + (i === 0 ? 0.12 : 0));
     });
@@ -896,7 +923,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   const currentContract=()=>contracts[state.contract.id%contracts.length];
   function checkAchievements(){const tests=[['first100',state.admitted>=100,'Первые 100'],['first1000',state.admitted>=1000,'Тысяча'],['rich',state.totalEarned>=10000,'Касса растёт'],['staff',staffCount()>=5,'Команда'],['builder',Object.values(state.buildings||{}).some(v=>v>0),'Строитель'],['research',Object.values(state.tech||{}).some(v=>v>0),'Исследователь'],['prestige',state.prestige>0,'Новая эпоха']];tests.forEach(([id,ok,title])=>{if(ok&&!state.achievements[id]){state.achievements[id]=Date.now();showToast('ДОСТИЖЕНИЕ: '+title);}});}
   function refreshLeaderboard(force=false){if(leaderboardBusy||(!force&&Date.now()-leaderboardLoadedAt<60000))return;leaderboardBusy=true;fetch(`${API_BASE}/api/leaderboard`).then(r=>r.ok?r.json():Promise.reject()).then(d=>{leaderboardLoadedAt=Date.now();const el=$('leaderboard-list');if(el)el.innerHTML=(d.players||[]).map((p,i)=>`<div class="leader-row"><b>${i+1}</b><span>${p.name}</span><strong>${formatNumber(p.admitted)}</strong></div>`).join('')||'<p class="muted-note">Пока нет участников рейтинга</p>';}).catch(()=>{const el=$('leaderboard-list');if(el)el.textContent='Рейтинг появится после подключения сервера';}).finally(()=>leaderboardBusy=false);}
-  function buyManagement(kind,key){const info=kind==='building'?buildingInfo[key]:kind==='staff'?staffInfo[key]:techInfo[key];if(!info)return;const cost=kind==='building'?buildingCost(key):kind==='staff'?staffCost(key):techCost(key);if(state.money<cost)return showToast('НЕ ХВАТАЕТ '+money(cost-state.money));state.money-=cost;state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]=(state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]||0)+1;if(kind==='building'&&key==='security')state.reputation=clamp(state.reputation+4,0,100);showToast((kind==='staff'?'НАНЯТ: ':kind==='tech'?'ИССЛЕДОВАНО: ':'ПОСТРОЕНО: ')+info.name.toUpperCase());checkAchievements();updateUI();saveGame();}
+  function buyManagement(kind,key){const info=kind==='building'?buildingInfo[key]:kind==='staff'?staffInfo[key]:techInfo[key];if(!info)return;const cost=kind==='building'?buildingCost(key):kind==='staff'?staffCost(key):techCost(key);if(state.money<cost)return showToast('НЕ ХВАТАЕТ '+money(cost-state.money));state.money-=cost;state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]=(state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]||0)+1;if(kind==='building')updateFacilityModels();if(kind==='building'&&key==='security')state.reputation=clamp(state.reputation+4,0,100);showToast((kind==='staff'?'НАНЯТ: ':kind==='tech'?'ИССЛЕДОВАНО: ':'ПОСТРОЕНО: ')+info.name.toUpperCase());checkAchievements();updateUI();saveGame();}
   function triggerRandomEvent(dt){if(state.event.remaining>0){state.event.remaining=Math.max(0,state.event.remaining-dt*(1+(state.staff?.engineers||0)*.08));if(state.event.remaining===0){state.event.type='';showToast('СОБЫТИЕ ЗАВЕРШЕНО');}return;}state.event.cooldown-=dt;if(state.event.cooldown>0)return;const choices=[{type:'surge',name:'ЧАС ПИК',desc:'Поток вырос на 35%',duration:24},{type:'outage',name:'СБОЙ ЭЛЕКТРИЧЕСТВА',desc:'Скорость снижена',duration:18},{type:'breakdown',name:'ПОЛОМКА ТУРНИКЕТА',desc:'Нужен инженер для ремонта',duration:22}];const e=choices[Math.floor(Math.random()*choices.length)];if(e.type==='outage'&&(state.buildings.security||0)>=2){state.event.cooldown=45;return;}state.event={type:e.type,remaining:e.duration,cooldown:55+(state.tech?.analytics||0)*12+Math.random()*35};state.reputation=clamp(state.reputation+(e.type==='surge'?1:-2),0,100);showToast(e.name+': '+e.desc);}
 
   function seatsPerRotation() {
@@ -1386,6 +1413,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   loadGame();
+  updateFacilityModels();
   rebuildBlades();
   doorBase.scale.setScalar(getDoorScale());
   resizeWorld();
