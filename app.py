@@ -39,7 +39,7 @@ def init_db():
             ALTER COLUMN player_id TYPE TEXT USING player_id::text
         ''')
         conn.execute('''
-            CREATE TABLE IF NOT EXISTS app_migrations (
+            CREATE TABLE IF NOT EXISTS roundworks_migrations (
                 migration_key TEXT PRIMARY KEY,
                 applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
@@ -47,7 +47,7 @@ def init_db():
         # This requested new-start migration runs exactly once.
         # The marker and DELETE share the same transaction, so deploy retries are safe.
         applied = conn.execute('''
-            INSERT INTO app_migrations(migration_key)
+            INSERT INTO roundworks_migrations(migration_key)
             VALUES (%s)
             ON CONFLICT (migration_key) DO NOTHING
             RETURNING migration_key
