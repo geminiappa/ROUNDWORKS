@@ -727,9 +727,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     if (seconds < 15) return;
 
     const fractionalArrivals = (Number(state.visitorsFraction) || 0) + visitorRate() * seconds;
-    const arrivals = Math.floor(fractionalArrivals);
-    state.visitorsFraction = fractionalArrivals - arrivals;
-    const previousArrived = Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting);
+    const previousArrived = Math.min(GOAL, Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting));
+    const arrivals = Math.min(Math.floor(fractionalArrivals), Math.max(0, GOAL - previousArrived));
+    state.visitorsFraction = previousArrived + arrivals >= GOAL ? 0 : fractionalArrivals - arrivals;
     state.waiting += arrivals;
     state.totalArrived = previousArrived + arrivals;
 
@@ -1036,13 +1036,14 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
   function update(dt) {
     updateCity(dt, performance.now()/1000);
-    const visitors = visitorRate() * dt;
+    const visitors = state.totalArrived < GOAL ? visitorRate() * dt : 0;
     state.visitorsFraction += visitors;
     if (state.visitorsFraction >= 1) {
-      const count = Math.floor(state.visitorsFraction);
+      const arrivedBefore = Math.min(GOAL, Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting));
+      const count = Math.min(Math.floor(state.visitorsFraction), Math.max(0, GOAL - arrivedBefore));
       state.waiting += count;
-      state.totalArrived += count;
-      state.visitorsFraction -= count;
+      state.totalArrived = arrivedBefore + count;
+      state.visitorsFraction = state.totalArrived >= GOAL ? 0 : state.visitorsFraction - count;
     }
 
     // Higher gear levels increase the impulse and reduce mechanical friction.
@@ -1083,6 +1084,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     $('admitted-value').textContent = formatNumber(state.admitted);
     if ($('stats-admitted')) $('stats-admitted').textContent = formatNumber(state.admitted);
     if ($('stats-arrived')) $('stats-arrived').textContent = formatNumber(state.totalArrived);
+    if ($('total-arrived-value')) $('total-arrived-value').textContent = formatNumber(state.totalArrived);
     if ($('stats-queue')) $('stats-queue').textContent = formatNumber(state.waiting);
     if ($('stats-income')) $('stats-income').textContent = `+$${getIncomeRate().toFixed(2)}`;
     if ($('stats-money')) $('stats-money').textContent = `$${money(state.money)}`;
