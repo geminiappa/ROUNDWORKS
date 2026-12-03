@@ -771,7 +771,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     if (people > 0) {
       state.admitted += people;
       state.lifetimeAdmitted = (state.lifetimeAdmitted || 0) + people;
-      const earned = people * state.ticket;
+      const earned = people * state.ticket * (1+(state.tech?.analytics||0)*.04) * (1+(state.prestige||0)*.05);
       state.money += earned;
       state.totalEarned += earned;
     }
@@ -1016,7 +1016,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     if (state.admitted >= GOAL) return;
     state.admitted = Math.min(GOAL, state.admitted + 1);
     state.lifetimeAdmitted = (state.lifetimeAdmitted || 0) + 1;
-    const earned = state.ticket;
+    const earned = state.ticket * (1+(state.tech?.analytics||0)*.04) * (1+(state.prestige||0)*.05);
     state.money += earned;
     state.totalEarned += earned;
     createPopup(`+$${earned.toFixed(2)}`, (Math.random() - 0.5) * 1.8, -1.55 + Math.random() * 0.4);
