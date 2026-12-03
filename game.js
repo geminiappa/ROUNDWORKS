@@ -743,6 +743,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     state.waiting -= people;
     if (people > 0) {
       state.admitted += people;
+      state.lifetimeAdmitted = (state.lifetimeAdmitted || 0) + people;
       const earned = people * state.ticket;
       state.money += earned;
       state.totalEarned += earned;
@@ -896,7 +897,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   function checkAchievements(){const tests=[['first100',state.admitted>=100,'Первые 100'],['first1000',state.admitted>=1000,'Тысяча'],['rich',state.totalEarned>=10000,'Касса растёт'],['staff',staffCount()>=5,'Команда'],['builder',Object.values(state.buildings||{}).some(v=>v>0),'Строитель'],['research',Object.values(state.tech||{}).some(v=>v>0),'Исследователь'],['prestige',state.prestige>0,'Новая эпоха']];tests.forEach(([id,ok,title])=>{if(ok&&!state.achievements[id]){state.achievements[id]=Date.now();showToast('ДОСТИЖЕНИЕ: '+title);}});}
   function refreshLeaderboard(force=false){if(leaderboardBusy||(!force&&Date.now()-leaderboardLoadedAt<60000))return;leaderboardBusy=true;fetch(`${API_BASE}/api/leaderboard`).then(r=>r.ok?r.json():Promise.reject()).then(d=>{leaderboardLoadedAt=Date.now();const el=$('leaderboard-list');if(el)el.innerHTML=(d.players||[]).map((p,i)=>`<div class="leader-row"><b>${i+1}</b><span>${p.name}</span><strong>${formatNumber(p.admitted)}</strong></div>`).join('')||'<p class="muted-note">Пока нет участников рейтинга</p>';}).catch(()=>{const el=$('leaderboard-list');if(el)el.textContent='Рейтинг появится после подключения сервера';}).finally(()=>leaderboardBusy=false);}
   function buyManagement(kind,key){const info=kind==='building'?buildingInfo[key]:kind==='staff'?staffInfo[key]:techInfo[key];if(!info)return;const cost=kind==='building'?buildingCost(key):kind==='staff'?staffCost(key):techCost(key);if(state.money<cost)return showToast('НЕ ХВАТАЕТ '+money(cost-state.money));state.money-=cost;state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]=(state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]||0)+1;if(kind==='building'&&key==='security')state.reputation=clamp(state.reputation+4,0,100);showToast((kind==='staff'?'НАНЯТ: ':kind==='tech'?'ИССЛЕДОВАНО: ':'ПОСТРОЕНО: ')+info.name.toUpperCase());checkAchievements();updateUI();saveGame();}
-  function triggerRandomEvent(){if(state.event.remaining>0){state.event.remaining--;if(state.event.remaining===0){state.event.type='';showToast('СОБЫТИЕ ЗАВЕРШЕНО');}return;}state.event.cooldown--;if(state.event.cooldown>0)return;const choices=[{type:'surge',name:'ЧАС ПИК',desc:'Поток вырос на 35%',duration:24},{type:'outage',name:'СБОЙ ЭЛЕКТРИЧЕСТВА',desc:'Скорость снижена',duration:18},{type:'breakdown',name:'ПОЛОМКА ТУРНИКЕТА',desc:'Нужен инженер для ремонта',duration:22}];const e=choices[Math.floor(Math.random()*choices.length)];if(e.type==='outage'&&(state.buildings.security||0)>=2){state.event.cooldown=45;return;}state.event={type:e.type,remaining:e.duration,cooldown:55+Math.random()*35};state.reputation=clamp(state.reputation+(e.type==='surge'?1:-2),0,100);showToast(e.name+': '+e.desc);}
+  function triggerRandomEvent(dt){if(state.event.remaining>0){state.event.remaining=Math.max(0,state.event.remaining-dt*(1+(state.staff?.engineers||0)*.08));if(state.event.remaining===0){state.event.type='';showToast('СОБЫТИЕ ЗАВЕРШЕНО');}return;}state.event.cooldown-=dt;if(state.event.cooldown>0)return;const choices=[{type:'surge',name:'ЧАС ПИК',desc:'Поток вырос на 35%',duration:24},{type:'outage',name:'СБОЙ ЭЛЕКТРИЧЕСТВА',desc:'Скорость снижена',duration:18},{type:'breakdown',name:'ПОЛОМКА ТУРНИКЕТА',desc:'Нужен инженер для ремонта',duration:22}];const e=choices[Math.floor(Math.random()*choices.length)];if(e.type==='outage'&&(state.buildings.security||0)>=2){state.event.cooldown=45;return;}state.event={type:e.type,remaining:e.duration,cooldown:55+Math.random()*35};state.reputation=clamp(state.reputation+(e.type==='surge'?1:-2),0,100);showToast(e.name+': '+e.desc);}
 
   function seatsPerRotation() {
     // Every physical blade increases people-per-rotation; each group level
@@ -987,6 +988,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   function admitPerson() {
     if (state.admitted >= GOAL) return;
     state.admitted = Math.min(GOAL, state.admitted + 1);
+    state.lifetimeAdmitted = (state.lifetimeAdmitted || 0) + 1;
     const earned = state.ticket;
     state.money += earned;
     state.totalEarned += earned;
@@ -1074,7 +1076,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     }
 
     // Higher gear levels increase the impulse and reduce mechanical friction.
-    triggerRandomEvent(); economyTick+=dt; if(economyTick>=1){const sec=Math.floor(economyTick);economyTick-=sec;const bill=salaryRate()*sec;state.money=Math.max(0,state.money-bill);state.expenses=(state.expenses||0)+bill;state.salaryPaid=(state.salaryPaid||0)+bill;}
+    triggerRandomEvent(dt); economyTick+=dt; if(economyTick>=1){const sec=Math.floor(economyTick);economyTick-=sec;const bill=salaryRate()*sec;state.money=Math.max(0,state.money-bill);state.expenses=(state.expenses||0)+bill;state.salaryPaid=(state.salaryPaid||0)+bill;}
     const decay = Math.pow(0.035, dt / (1 + Math.min(30, state.gear) * 0.12));
     state.manualVelocity *= decay;
     if (Math.abs(state.manualVelocity) < 0.015) state.manualVelocity = 0;
