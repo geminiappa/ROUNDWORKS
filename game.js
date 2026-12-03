@@ -79,7 +79,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     totalEarned: 0,
     lastSavedAt: Date.now(),
     showHint: true,
-    lowPerformance: false,
+    lowPerformance:false, buildings:{extraGate:0,security:0,rest:0,parking:0}, staff:{guards:0,operators:0,engineers:0}, tech:{fastScan:0,automation:0,analytics:0}, prestige:0,lifetimeAdmitted:0,expenses:0,salaryPaid:0,reputation:100,event:{type:'',remaining:0,cooldown:55},contract:{id:0,progress:0,completed:0,lastAdmitted:0},achievements:{}
   });
 
   let state = freshState();
@@ -94,6 +94,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   let queuePathLengths = [];
   let worldWidth = 0;
   let worldHeight = 0;
+  let leaderboardBusy=false, leaderboardLoadedAt=0, economyTick=0;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf3f8f4);
@@ -879,7 +880,24 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   function visitorRate() { return 0.65 * Math.pow(1.22, clamp(Number(state.promotion) || 0, 0, 30)); }
-  function getPassengerCapacity() { return Math.min(72, BASE_DOOR_PEOPLE + Math.max(0, Number(state.door) || 0) * 2); }
+  function getPassengerCapacity(){return Math.min(120,BASE_DOOR_PEOPLE+Math.max(0,state.door||0)*2+(state.buildings?.extraGate||0)*8);}
+  const buildingInfo={extraGate:{name:'Дополнительный вход',cost:650,growth:1.85},security:{name:'Пункт контроля',cost:900,growth:1.9},rest:{name:'Комната персонала',cost:520,growth:1.8},parking:{name:'Транспортный узел',cost:780,growth:1.86}};
+  const staffInfo={guards:{name:'Охранник',salary:.16,cost:85},operators:{name:'Оператор',salary:.24,cost:125},engineers:{name:'Инженер',salary:.32,cost:175}};
+  const techInfo={fastScan:{name:'Быстрое сканирование',cost:420,growth:2.05},automation:{name:'Умная автоматика',cost:680,growth:2.1},analytics:{name:'Предиктивная аналитика',cost:950,growth:2.15}};
+  const staffCount=()=>Object.values(state.staff||{}).reduce((a,b)=>a+(+b||0),0);
+  const salaryRate=()=>Object.entries(staffInfo).reduce((n,[k,v])=>n+(state.staff?.[k]||0)*v.salary,0)*(1-Math.min(.35,(state.buildings?.rest||0)*.07));
+  const staffEfficiency=()=>1+(state.staff?.operators||0)*.035+(state.staff?.guards||0)*.012+(state.tech?.fastScan||0)*.12;
+  const eventMultiplier=()=>state.event?.type==='outage'?.48:state.event?.type==='surge'?1.35:state.event?.type==='breakdown'?.62:1;
+  const buildingCost=k=>Math.ceil(buildingInfo[k].cost*Math.pow(buildingInfo[k].growth,state.buildings?.[k]||0));
+  const techCost=k=>Math.ceil(techInfo[k].cost*Math.pow(techInfo[k].growth,state.tech?.[k]||0));
+  const staffCost=k=>Math.ceil(staffInfo[k].cost*Math.pow(1.22,state.staff?.[k]||0));
+  const contracts=[{goal:100,reward:180,label:'Пропустить 100 посетителей'},{goal:500,reward:650,label:'Обработать поток из 500 человек'},{goal:2000,reward:2200,label:'Обслужить 2 000 посетителей'},{goal:10000,reward:9500,label:'Достичь 10 000 пропусков'}];
+  const currentContract=()=>contracts[state.contract.id%contracts.length];
+  function checkAchievements(){const tests=[['first100',state.admitted>=100,'Первые 100'],['first1000',state.admitted>=1000,'Тысяча'],['rich',state.totalEarned>=10000,'Касса растёт'],['staff',staffCount()>=5,'Команда'],['builder',Object.values(state.buildings||{}).some(v=>v>0),'Строитель'],['research',Object.values(state.tech||{}).some(v=>v>0),'Исследователь'],['prestige',state.prestige>0,'Новая эпоха']];tests.forEach(([id,ok,title])=>{if(ok&&!state.achievements[id]){state.achievements[id]=Date.now();showToast('ДОСТИЖЕНИЕ: '+title);}});}
+  function refreshLeaderboard(force=false){if(leaderboardBusy||(!force&&Date.now()-leaderboardLoadedAt<60000))return;leaderboardBusy=true;fetch(`${API_BASE}/api/leaderboard`).then(r=>r.ok?r.json():Promise.reject()).then(d=>{leaderboardLoadedAt=Date.now();const el=$('leaderboard-list');if(el)el.innerHTML=(d.players||[]).map((p,i)=>`<div class="leader-row"><b>${i+1}</b><span>${p.name}</span><strong>${formatNumber(p.admitted)}</strong></div>`).join('')||'<p class="muted-note">Пока нет участников рейтинга</p>';}).catch(()=>{const el=$('leaderboard-list');if(el)el.textContent='Рейтинг появится после подключения сервера';}).finally(()=>leaderboardBusy=false);}
+  function buyManagement(kind,key){const info=kind==='building'?buildingInfo[key]:kind==='staff'?staffInfo[key]:techInfo[key];if(!info)return;const cost=kind==='building'?buildingCost(key):kind==='staff'?staffCost(key):techCost(key);if(state.money<cost)return showToast('НЕ ХВАТАЕТ '+money(cost-state.money));state.money-=cost;state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]=(state[kind==='building'?'buildings':kind==='staff'?'staff':'tech'][key]||0)+1;if(kind==='building'&&key==='security')state.reputation=clamp(state.reputation+4,0,100);showToast((kind==='staff'?'НАНЯТ: ':kind==='tech'?'ИССЛЕДОВАНО: ':'ПОСТРОЕНО: ')+info.name.toUpperCase());checkAchievements();updateUI();saveGame();}
+  function triggerRandomEvent(){if(state.event.remaining>0){state.event.remaining--;if(state.event.remaining===0){state.event.type='';showToast('СОБЫТИЕ ЗАВЕРШЕНО');}return;}state.event.cooldown--;if(state.event.cooldown>0)return;const choices=[{type:'surge',name:'ЧАС ПИК',desc:'Поток вырос на 35%',duration:24},{type:'outage',name:'СБОЙ ЭЛЕКТРИЧЕСТВА',desc:'Скорость снижена',duration:18},{type:'breakdown',name:'ПОЛОМКА ТУРНИКЕТА',desc:'Нужен инженер для ремонта',duration:22}];const e=choices[Math.floor(Math.random()*choices.length)];if(e.type==='outage'&&(state.buildings.security||0)>=2){state.event.cooldown=45;return;}state.event={type:e.type,remaining:e.duration,cooldown:55+Math.random()*35};state.reputation=clamp(state.reputation+(e.type==='surge'?1:-2),0,100);showToast(e.name+': '+e.desc);}
+
   function seatsPerRotation() {
     // Every physical blade increases people-per-rotation; each group level
     // multiplies the batch, while each door level improves flow efficiency.
@@ -899,7 +917,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     const rotationsPerSecond = Math.abs(velocity) / (Math.PI * 2);
     const mechanicalRate = rotationsPerSecond * seatsPerRotation();
     const doorRate = getPassengerCapacity() / 1.45;
-    return Math.min(visitorRate(), mechanicalRate, doorRate);
+    return Math.min(visitorRate()*(1+(state.buildings?.parking||0)*.08),mechanicalRate*staffEfficiency()*(1+(state.buildings?.extraGate||0)*.08)*(1+(state.tech?.automation||0)*.10)*eventMultiplier(),doorRate*staffEfficiency()*eventMultiplier());
   }
   function getAutoEstimatedAdmissionRate() {
     return state.autodrive ? getThroughputForVelocity(getAutoVelocity()) : 0;
@@ -1056,6 +1074,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     }
 
     // Higher gear levels increase the impulse and reduce mechanical friction.
+    triggerRandomEvent(); economyTick+=dt; if(economyTick>=1){const sec=Math.floor(economyTick);economyTick-=sec;const bill=salaryRate()*sec;state.money=Math.max(0,state.money-bill);state.expenses=(state.expenses||0)+bill;state.salaryPaid=(state.salaryPaid||0)+bill;}
     const decay = Math.pow(0.035, dt / (1 + Math.min(30, state.gear) * 0.12));
     state.manualVelocity *= decay;
     if (Math.abs(state.manualVelocity) < 0.015) state.manualVelocity = 0;
@@ -1076,6 +1095,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
     updateQueueVisuals(dt);
     updatePassengers(dt, omega);
+    const c=currentContract();const gained=Math.max(0,state.admitted-(state.contract.lastAdmitted||0));state.contract.progress=Math.min(c.goal,state.contract.progress+gained);state.contract.lastAdmitted=state.admitted;if(state.contract.progress>=c.goal){state.money+=c.reward;state.contract.completed++;state.contract.id++;state.contract.progress=0;showToast('КОНТРАКТ ВЫПОЛНЕН: +'+money(c.reward));}checkAchievements();
     state.popups.forEach(p => {
       p.life -= dt;
       p.sprite.position.y += dt * 0.38;
@@ -1089,7 +1109,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
   function updateUI() {
     $('money-value').textContent = money(state.money);
-    $('income-value').textContent = `+$${getIncomeRate().toFixed(2)} / сек`;
+    $('income-value').textContent = `+${Math.max(0,getIncomeRate()-salaryRate()).toFixed(2)} / сек`;
     $('admitted-value').textContent = formatNumber(state.admitted);
     if ($('stats-admitted')) $('stats-admitted').textContent = formatNumber(state.admitted);
     if ($('stats-arrived')) $('stats-arrived').textContent = formatNumber(state.totalArrived);
@@ -1098,6 +1118,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     if ($('stats-income')) $('stats-income').textContent = `+$${getIncomeRate().toFixed(2)}`;
     if ($('stats-money')) $('stats-money').textContent = `$${money(state.money)}`;
     if ($('stats-rate')) $('stats-rate').textContent = `${visitorRate().toFixed(1)} / сек`;
+    if($('staff-count'))$('staff-count').textContent=staffCount();if($('salary-value'))$('salary-value').textContent=money(salaryRate())+'/сек';if($('reputation-value'))$('reputation-value').textContent=Math.round(state.reputation||100)+'%';if($('expenses-value'))$('expenses-value').textContent=money(state.expenses||0);if($('prestige-value'))$('prestige-value').textContent=state.prestige||0;if($('contract-title'))$('contract-title').textContent=currentContract().label;if($('contract-progress'))$('contract-progress').textContent=formatNumber(state.contract.progress)+' / '+formatNumber(currentContract().goal);if($('contract-reward'))$('contract-reward').textContent='Награда '+money(currentContract().reward);if($('event-value'))$('event-value').textContent=state.event.type?({surge:'ЧАС ПИК',outage:'ЭЛЕКТРОСБОЙ',breakdown:'ПОЛОМКА'}[state.event.type]+' · '+Math.ceil(state.event.remaining)+'с'):'Спокойная работа';if($('achievement-count'))$('achievement-count').textContent=Object.keys(state.achievements||{}).length+' / 7';
+    document.querySelectorAll('[data-building],[data-staff],[data-tech]').forEach(btn=>{const k=btn.dataset.building||btn.dataset.staff||btn.dataset.tech;const kind=btn.dataset.building?'building':btn.dataset.staff?'staff':'tech';const cost=kind==='building'?buildingCost(k):kind==='staff'?staffCost(k):techCost(k);btn.querySelector('.management-cost').textContent=money(cost);btn.querySelector('.management-level').textContent=(kind==='staff'?'В ШТАТЕ ':'УРОВЕНЬ ')+(state[kind==='building'?'buildings':kind==='staff'?'staff':'tech']?.[k]||0);btn.disabled=state.money<cost;});if($('prestige-button'))$('prestige-button').disabled=state.admitted<10000;
     if ($('bus-count')) $('bus-count').textContent = String(buses.length);
     const cityPopulation = getCityPopulation().toLocaleString('ru-RU');
     if ($('city-population')) $('city-population').textContent = cityPopulation;
@@ -1290,8 +1312,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
       document.querySelectorAll('.tab-page').forEach(page=>page.classList.toggle('active',page.id===`page-${tab}`));
       if(tab==='overview') setTimeout(resizeWorld,30);
       if(tab==='stats') updateUI();
+      if(tab==='empire'){updateUI();refreshLeaderboard(true);}
       window.scrollTo({top:0,behavior:'smooth'});
     }));
+    document.querySelectorAll('[data-building]').forEach(b=>b.addEventListener('click',()=>buyManagement('building',b.dataset.building)));document.querySelectorAll('[data-staff]').forEach(b=>b.addEventListener('click',()=>buyManagement('staff',b.dataset.staff)));document.querySelectorAll('[data-tech]').forEach(b=>b.addEventListener('click',()=>buyManagement('tech',b.dataset.tech)));
+    $('prestige-button')?.addEventListener('click',()=>{if(state.admitted<10000)return showToast('НУЖНО 10 000 ПРОПУСКОВ');const bonus=Math.max(1,Math.floor(Math.sqrt(state.admitted/10000)));if(!confirm('Начать новую эпоху? Деньги, здания, персонал и технологии будут сброшены. Престиж +'+bonus+'.'))return;state.prestige=(state.prestige||0)+bonus;state.admitted=0;state.waiting=24;state.totalArrived=24;state.money=0;state.totalEarned=0;state.expenses=0;state.salaryPaid=0;state.buildings={extraGate:0,security:0,rest:0,parking:0};state.staff={guards:0,operators:0,engineers:0};state.tech={fastScan:0,automation:0,analytics:0};state.promotion=0;state.gear=0;state.autodrive=0;state.door=0;state.blades=4;state.bladeLevel=0;state.group=1;state.ticket=1;state.ticketLevel=0;state.contract={id:0,progress:0,completed:0,lastAdmitted:0};state.event={type:'',remaining:0,cooldown:50};state.reputation=100;visualQueue.forEach(removeHuman);visualQueue=[];rebuildBlades();doorBase.scale.setScalar(getDoorScale());updateQueueVisuals(0);updateUI();saveGame();refreshLeaderboard(true);showToast('НОВАЯ ЭПОХА · ПРЕСТИЖ '+state.prestige);});
     $('add-bus-button')?.addEventListener('click',()=>{
       if(state.money<250){showToast('НУЖНО $250 ДЛЯ ПОКУПКИ АВТОБУСА');return;}
       state.money-=250; makeBus(7.15,-14+Math.random()*26); updateUI(); saveGame(); showToast('НОВЫЙ АВТОБУС ВЫШЕЛ НА МАРШРУТ');
@@ -1367,6 +1392,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   setSettings();
   updateUI();
   loadCloudSave();
+  refreshLeaderboard(true);
   requestAnimationFrame(frame);
   setInterval(saveGame, 5000);
 })();
