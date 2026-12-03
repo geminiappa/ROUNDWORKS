@@ -40,7 +40,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
   const QUEUE_SPACING = 0.74;
   const DOOR_RADIUS = 2.08;
-  const MAX_DOOR_PEOPLE = 12;
+  const BASE_DOOR_PEOPLE = 12;
   const $ = (id) => document.getElementById(id);
   const wrap = $('canvas-wrap');
   const oldCanvas = $('world');
@@ -59,6 +59,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     money: 0,
     admitted: 0,
     waiting: 24,
+    totalArrived: 24,
     doorAngle: 0,
     manualVelocity: 0,
     promotion: 0,
@@ -162,7 +163,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   const hairMaterials = [0x101010, 0x292929, 0x454545, 0x666660]
     .map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
   const shoeMaterial = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.82 });
-  const getDoorScale = () => 1 + Math.min(state.door * 0.025, 0.32);
+  const getDoorScale = () => 1 + Math.min(state.door * 0.018, 0.54);
 
   const sharedGeo = {
     head: new THREE.SphereGeometry(0.17, 12, 10),
@@ -309,7 +310,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
   makeBus(7.15,-12); makeBus(7.15,5);
   // 1,200 lightweight instanced pedestrians create the distant moving city crowd.
-  const crowdCount=1200;
+  const crowdCount=2400;
   const crowdBodyGeo=new THREE.CapsuleGeometry(.075,.23,3,5);
   const crowdHeadGeo=new THREE.SphereGeometry(.075,6,5);
   const crowdMat=new THREE.MeshStandardMaterial({color:0x242424,roughness:.9});
@@ -319,11 +320,16 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   const crowdData=[]; const dummy=new THREE.Object3D();
   for(let i=0;i<crowdCount;i++){
     const side=i%4, lane=Math.floor(i/4), xBase=side<2?-7.2:7.2;
-    crowdData.push({x:xBase+(Math.random()-.5)*1.8,z:-5.0+(lane%90)*.115,phase:Math.random()*Math.PI*2,speed:.35+Math.random()*.75,side});
+    const batch=Math.floor(lane/90);
+    const spread=(side%2===0?-1:1)*batch*.24;
+    crowdData.push({x:xBase+spread+(Math.random()-.5)*1.8,z:-5.0+(lane%90)*.115,phase:Math.random()*Math.PI*2,speed:.35+Math.random()*.75,side});
   }
   function updateCity(dt,time){
     buses.forEach(({bus,z,speed},i)=>{bus.position.x=((bus.position.x+speed*dt+15)%30)-15; bus.position.z=z;});
-    for(let i=0;i<crowdCount;i++){
+    const activeCrowdCount = getCityPopulation();
+    crowdBody.count = activeCrowdCount;
+    crowdHeads.count = activeCrowdCount;
+    for(let i=0;i<activeCrowdCount;i++){
       const c=crowdData[i]; c.phase+=dt*c.speed; const z=-5+( ((c.z+5+c.speed*dt)%10) );
       const x=c.x+Math.sin(c.phase*.32)*.28; const y=.29+Math.abs(Math.sin(c.phase*2))*.025;
       dummy.position.set(x,y,z); dummy.rotation.set(0,c.side<2?Math.PI:0,Math.sin(c.phase)*.08); dummy.scale.setScalar(1); dummy.updateMatrix(); crowdBody.setMatrixAt(i,dummy.matrix);
@@ -607,8 +613,14 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     scene.remove(person);
   }
 
+  function getVisibleQueueLimit() {
+    if (state.lowPerformance) return 42;
+    const demandGrowth = Math.floor(Math.log10(Math.max(1, state.waiting)) * 18);
+    return Math.min(180, 96 + demandGrowth + state.promotion * 2 + state.door);
+  }
+
   function ensureQueueActors() {
-    const cap = state.lowPerformance ? 42 : 96;
+    const cap = getVisibleQueueLimit();
     const target = Math.min(cap, Math.floor(state.waiting));
     while (visualQueue.length < target) visualQueue.push(createHuman(Math.random()));
     while (visualQueue.length > target) removeHuman(visualQueue.pop());
@@ -677,7 +689,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
       state = { ...base, passengers: [], popups: [], queueAdvance: 0 };
       state.money = Math.max(0, Number(state.money) || 0);
       state.admitted = clamp(Number(state.admitted) || 0, 0, GOAL);
-      state.waiting = Math.max(0, Number(state.waiting) || 0);
+      state.waiting = Math.max(0, Number(state.waiting) || 0); state.totalArrived = Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting); state.promotion = clamp(Number(state.promotion) || 0, 0, 30); state.gear = clamp(Number(state.gear) || 0, 0, 30); state.door = clamp(Number(state.door) || 0, 0, 30); state.autodrive = state.autodrive ? 1 : 0;
       state.blades = clamp(Number(state.blades) || 4, 4, 24);
       state.group = clamp(Number(state.group) || 1, 1, 64);
       state.ticket = Math.max(1, Number(state.ticket) || 1);
@@ -696,7 +708,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
         state = { ...base, passengers: [], popups: [], queueAdvance: 0 };
         state.money = Math.max(0, Number(state.money) || 0);
         state.admitted = clamp(Number(state.admitted) || 0, 0, GOAL);
-        state.waiting = Math.max(0, Number(state.waiting) || 0);
+        state.waiting = Math.max(0, Number(state.waiting) || 0); state.totalArrived = Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting); state.promotion = clamp(Number(state.promotion) || 0, 0, 30); state.gear = clamp(Number(state.gear) || 0, 0, 30); state.door = clamp(Number(state.door) || 0, 0, 30); state.autodrive = state.autodrive ? 1 : 0;
         state.blades = clamp(Number(state.blades) || 4, 4, 24);
         state.group = clamp(Number(state.group) || 1, 1, 64);
         state.ticket = Math.max(1, Number(state.ticket) || 1);
@@ -713,19 +725,30 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     if (!state.autodrive || !lastSavedAt) return;
     const seconds = clamp((Date.now() - Number(lastSavedAt)) / 1000, 0, 60 * 60 * 4);
     if (seconds < 15) return;
-    const rate = getAutoEstimatedAdmissionRate();
-    const people = Math.min(state.waiting, Math.floor(rate * seconds));
-    if (people <= 0) return;
+
+    const fractionalArrivals = (Number(state.visitorsFraction) || 0) + visitorRate() * seconds;
+    const previousArrived = Math.min(GOAL, Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting));
+    const arrivals = Math.min(Math.floor(fractionalArrivals), Math.max(0, GOAL - previousArrived));
+    state.visitorsFraction = previousArrived + arrivals >= GOAL ? 0 : fractionalArrivals - arrivals;
+    state.waiting += arrivals;
+    state.totalArrived = previousArrived + arrivals;
+
+    const people = Math.min(state.waiting, Math.floor(getAutoEstimatedAdmissionRate() * seconds), Math.max(0, GOAL - state.admitted));
     state.waiting -= people;
-    state.admitted = Math.min(GOAL, state.admitted + people);
-    const earned = people * state.ticket;
-    state.money += earned;
-    state.totalEarned += earned;
-    showToast(`ПОКА ВАС НЕ БЫЛО: ${formatNumber(people)} ЧЕЛ. ПРОПУЩЕНО`);
+    if (people > 0) {
+      state.admitted += people;
+      const earned = people * state.ticket;
+      state.money += earned;
+      state.totalEarned += earned;
+    }
+    if (arrivals > 0 || people > 0) {
+      showToast(`ПОКА ВАС НЕ БЫЛО: +${formatNumber(arrivals)} ПОСЕТИТЕЛЕЙ · ${formatNumber(people)} ПРОПУЩЕНО`);
+    }
   }
 
   function saveGame(showMessage = false) {
-    const data = { ...state, passengers: undefined, popups: undefined, queueAdvance: undefined, lastSavedAt: Date.now() };
+    const inTransit = state.passengers.length;
+    const data = { ...state, waiting: state.waiting + inTransit, totalArrived: Math.max(state.totalArrived || 0, state.admitted + state.waiting + inTransit), passengers: undefined, popups: undefined, queueAdvance: undefined, lastSavedAt: Date.now() };
     try {
       const serialized = JSON.stringify({ app: 'ROUNDWORKS', version: 2, savedAt: Date.now(), state: data });
       const previous = localStorage.getItem(SAVE_KEY);
@@ -794,7 +817,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
         state = { ...base, passengers: [], popups: [], queueAdvance: 0 };
         state.money = Math.max(0, Number(state.money) || 0);
         state.admitted = clamp(Number(state.admitted) || 0, 0, GOAL);
-        state.waiting = Math.max(0, Number(state.waiting) || 0);
+        state.waiting = Math.max(0, Number(state.waiting) || 0); state.totalArrived = Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting); state.promotion = clamp(Number(state.promotion) || 0, 0, 30); state.gear = clamp(Number(state.gear) || 0, 0, 30); state.door = clamp(Number(state.door) || 0, 0, 30); state.autodrive = state.autodrive ? 1 : 0;
         state.blades = clamp(Number(state.blades) || 4, 4, 24);
         state.group = clamp(Number(state.group) || 1, 1, 64);
         state.ticket = Math.max(1, Number(state.ticket) || 1);
@@ -839,7 +862,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
         Object.keys(base).filter(k => !['passengers','popups','queueAdvance'].includes(k)).forEach(k => { if (imported[k] !== undefined) base[k] = imported[k]; });
         state = { ...base, passengers: [], popups: [], queueAdvance: 0 };
         state.money = Math.max(0, Number(state.money) || 0); state.admitted = clamp(Number(state.admitted) || 0, 0, GOAL);
-        state.waiting = Math.max(0, Number(state.waiting) || 0); state.blades = clamp(Number(state.blades) || 4, 4, 24);
+        state.waiting = Math.max(0, Number(state.waiting) || 0); state.totalArrived = Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting); state.promotion = clamp(Number(state.promotion) || 0, 0, 30); state.gear = clamp(Number(state.gear) || 0, 0, 30); state.door = clamp(Number(state.door) || 0, 0, 30); state.autodrive = state.autodrive ? 1 : 0; state.blades = clamp(Number(state.blades) || 4, 4, 24);
         state.group = clamp(Number(state.group) || 1, 1, 64); state.ticket = Math.max(1, Number(state.ticket) || 1);
         visualQueue.forEach(removeHuman); visualQueue = []; rebuildBlades(); doorBase.scale.setScalar(getDoorScale());
         updateQueueVisuals(0); updateUI(); setSettings(); saveGame(false); $('settings-modal').hidden = true;
@@ -850,18 +873,33 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     reader.onerror = () => showToast('НЕ УДАЛОСЬ ПРОЧИТАТЬ ФАЙЛ'); reader.readAsText(file);
   }
 
-  function visitorRate() { return 0.55 + state.promotion * 1.35; }
-  function seatsPerRotation() { return Math.max(2, Math.floor(state.blades / 2)) * state.group; }
+  function visitorRate() { return 0.65 * Math.pow(1.22, clamp(Number(state.promotion) || 0, 0, 30)); }
+  function getPassengerCapacity() { return Math.min(72, BASE_DOOR_PEOPLE + Math.max(0, Number(state.door) || 0) * 2); }
+  function seatsPerRotation() {
+    // Every physical blade increases people-per-rotation; each group level
+    // multiplies the batch, while each door level improves flow efficiency.
+    const bladeSeats = Math.max(2, Math.min(22, Number(state.blades) || 4) - 2);
+    const groupMultiplier = Math.max(1, Number(state.group) || 1);
+    const doorEfficiency = 1 + Math.min(30, Math.max(0, Number(state.door) || 0)) * 0.05;
+    return bladeSeats * groupMultiplier * doorEfficiency;
+  }
+  function getCityPopulation() {
+    const arrived = Math.max(24, Number(state.totalArrived) || 24);
+    const growth = Math.floor(Math.log10(1 + Math.max(0, arrived - 24) / 24) * 140);
+    return Math.min(2400, 1200 + growth);
+  }
   function getAutoVelocity() { return state.autodrive ? 0.62 + state.gear * 0.38 : 0; }
   function getEffectiveVelocity() { return state.manualVelocity + getAutoVelocity(); }
+  function getThroughputForVelocity(velocity) {
+    const rotationsPerSecond = Math.abs(velocity) / (Math.PI * 2);
+    const mechanicalRate = rotationsPerSecond * seatsPerRotation();
+    const doorRate = getPassengerCapacity() / 1.45;
+    return Math.min(visitorRate(), mechanicalRate, doorRate);
+  }
   function getAutoEstimatedAdmissionRate() {
-    const rps = getAutoVelocity() / (Math.PI * 2);
-    return rps * seatsPerRotation();
+    return state.autodrive ? getThroughputForVelocity(getAutoVelocity()) : 0;
   }
-  function getEstimatedAdmissionRate() {
-    const rps = Math.abs(getEffectiveVelocity()) / (Math.PI * 2);
-    return rps * seatsPerRotation();
-  }
+  function getEstimatedAdmissionRate() { return getThroughputForVelocity(getEffectiveVelocity()); }
   function getIncomeRate() { return getEstimatedAdmissionRate() * state.ticket; }
 
   function resizeWorld() {
@@ -934,7 +972,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   function startPassenger(dir) {
-    if (state.waiting < 1 || state.admitted >= GOAL || state.passengers.length >= MAX_DOOR_PEOPLE) return false;
+    if (state.waiting < 1 || state.admitted >= GOAL || state.passengers.length >= getPassengerCapacity()) return false;
     const actor = visualQueue.shift() || createHuman(Math.random());
     state.waiting -= 1;
     state.queueAdvance += QUEUE_SPACING;
@@ -1002,15 +1040,18 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
   function update(dt) {
     updateCity(dt, performance.now()/1000);
-    const visitors = visitorRate() * dt;
+    const visitors = state.totalArrived < GOAL ? visitorRate() * dt : 0;
     state.visitorsFraction += visitors;
     if (state.visitorsFraction >= 1) {
-      const count = Math.floor(state.visitorsFraction);
+      const arrivedBefore = Math.min(GOAL, Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting));
+      const count = Math.min(Math.floor(state.visitorsFraction), Math.max(0, GOAL - arrivedBefore));
       state.waiting += count;
-      state.visitorsFraction -= count;
+      state.totalArrived = arrivedBefore + count;
+      state.visitorsFraction = state.totalArrived >= GOAL ? 0 : state.visitorsFraction - count;
     }
 
-    const decay = Math.pow(0.035, dt);
+    // Higher gear levels increase the impulse and reduce mechanical friction.
+    const decay = Math.pow(0.035, dt / (1 + Math.min(30, state.gear) * 0.12));
     state.manualVelocity *= decay;
     if (Math.abs(state.manualVelocity) < 0.015) state.manualVelocity = 0;
     const omega = getEffectiveVelocity();
@@ -1021,7 +1062,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     state.spawnAccumulator += Math.abs(omega) * dt / (Math.PI * 2) * seats;
     let attempts = 0;
     while (state.spawnAccumulator >= 1 && attempts < 20) {
-      if (state.waiting < 1 || state.passengers.length >= MAX_DOOR_PEOPLE) break;
+      if (state.waiting < 1 || state.passengers.length >= getPassengerCapacity()) break;
       state.spawnAccumulator -= 1;
       if (!startPassenger(omega >= 0 ? 1 : -1)) break;
       attempts++;
@@ -1046,13 +1087,19 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     $('income-value').textContent = `+$${getIncomeRate().toFixed(2)} / сек`;
     $('admitted-value').textContent = formatNumber(state.admitted);
     if ($('stats-admitted')) $('stats-admitted').textContent = formatNumber(state.admitted);
+    if ($('stats-arrived')) $('stats-arrived').textContent = formatNumber(state.totalArrived);
+    if ($('total-arrived-value')) $('total-arrived-value').textContent = formatNumber(state.totalArrived);
     if ($('stats-queue')) $('stats-queue').textContent = formatNumber(state.waiting);
     if ($('stats-income')) $('stats-income').textContent = `+$${getIncomeRate().toFixed(2)}`;
     if ($('stats-money')) $('stats-money').textContent = `$${money(state.money)}`;
     if ($('stats-rate')) $('stats-rate').textContent = `${visitorRate().toFixed(1)} / сек`;
     if ($('bus-count')) $('bus-count').textContent = String(buses.length);
+    const cityPopulation = getCityPopulation().toLocaleString('ru-RU');
+    if ($('city-population')) $('city-population').textContent = cityPopulation;
+    if ($('transport-population')) $('transport-population').textContent = cityPopulation;
     $('queue-count').textContent = formatNumber(state.waiting);
-    $('inside-count').textContent = state.passengers.length.toString();
+    $('inside-count').textContent = `${state.passengers.length}/${getPassengerCapacity()}`;
+    $('inside-count').title = `${state.passengers.length} из ${getPassengerCapacity()} мест занято`;
     $('visitor-rate').textContent = visitorRate().toFixed(1);
     $('rpm-value').innerHTML = `${(Math.abs(getEffectiveVelocity()) / (Math.PI * 2)).toFixed(2)} <small>об/с</small>`;
     // Точный прогресс: процент всегда вычисляется от реальной глобальной цели.
@@ -1072,7 +1119,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     progress.style.width = `${Math.max(0, Math.min(100, percent))}%`;
     progress.setAttribute('aria-valuenow', String(percent));
     progress.setAttribute('aria-valuetext', `${percentText} — ${exactCount} из ${exactGoal} человек`);
-    $('capacity-value').textContent = `${seatsPerRotation()} чел. / оборот`;
+    $('capacity-value').textContent = `≈${seatsPerRotation().toFixed(1)} чел. / оборот`;
+    if ($('capacity-people')) $('capacity-people').textContent = `${getPassengerCapacity()} чел.`;
     $('ticket-value').textContent = `$${state.ticket.toFixed(2)}`;
     $('automation-value').textContent = state.autodrive ? 'ВКЛ.' : 'ВЫКЛ.';
     const stage = getStage();
@@ -1091,6 +1139,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
       card.classList.toggle('purchased', maxed);
       const buy = card.querySelector('.upgrade-buy');
       const info = card.querySelector('.upgrade-level');
+      const description = card.querySelector('.upgrade-info > small');
+      if (description) description.textContent = upgradeDescription(key);
       if (key === 'autodrive') {
         info.textContent = state.autodrive ? 'УСТАНОВЛЕН' : 'НЕ УСТАНОВЛЕН';
         buy.querySelector('b').textContent = state.autodrive ? '✓' : money(cost);
@@ -1109,6 +1159,19 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
         buy.querySelector('small').textContent = maxed ? 'МАКСИМУМ' : 'КУПИТЬ ↗';
       }
     });
+  }
+
+  function upgradeDescription(key) {
+    if (key === 'promotion') return `Поток: ${visitorRate().toFixed(2)} чел. / сек`;
+    if (key === 'gear') return `Ручной импульс +${Math.round(state.gear * 4.5)}% · инерция ×${(1 + state.gear * 0.12).toFixed(1)} · авто ${getAutoVelocity().toFixed(2)} рад/с`;
+    if (key === 'autodrive') return state.autodrive
+      ? `Автоматически: ${getAutoEstimatedAdmissionRate().toFixed(2)} чел. / сек`
+      : 'Автоматическая работа и офлайн-прогресс';
+    if (key === 'door') return `${getPassengerCapacity()} мест · поток +${Math.round((1.05 ** state.door - 1) * 100)}% · ширина +${Math.round((getDoorScale() - 1) * 100)}%`;
+    if (key === 'blades') return `${state.blades} лопастей · каждая новая добавляет место за оборот`;
+    if (key === 'group') return `Группа ×${state.group} · ${seatsPerRotation().toFixed(1)} чел. за оборот`;
+    if (key === 'ticket') return `Выручка $ ${state.ticket.toFixed(2)} за человека`;
+    return '';
   }
 
   function getStage() {
@@ -1170,7 +1233,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     const delta = normalizeAngle(angle - lastPointerAngle);
     const now = performance.now();
     const elapsed = Math.max(0.008, (now - lastPointerTime) / 1000);
-    if (Math.abs(delta) < 1.25) state.manualVelocity = clamp(state.manualVelocity + delta * 17, -11, 11);
+    if (Math.abs(delta) < 1.25) {
+      const gearMultiplier = 1 + Math.min(30, Math.max(0, Number(state.gear) || 0)) * 0.045;
+      const velocityLimit = 11 + Math.min(30, Math.max(0, Number(state.gear) || 0)) * 0.3;
+      state.manualVelocity = clamp(state.manualVelocity + delta * 17 * gearMultiplier, -velocityLimit, velocityLimit);
+    }
     lastPointerAngle = angle;
     lastPointerTime = now;
     event.preventDefault();
@@ -1181,7 +1248,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   function impulse() {
-    state.manualVelocity = clamp(state.manualVelocity + 13.5, -18, 18);
+    const gearLevel = Math.min(30, Math.max(0, Number(state.gear) || 0));
+    const impulsePower = 13.5 * (1 + gearLevel * 0.045);
+    const velocityLimit = 18 + gearLevel * 0.3;
+    state.manualVelocity = clamp(state.manualVelocity + impulsePower, -velocityLimit, velocityLimit);
     $('canvas-hint').classList.add('hidden');
   }
 
