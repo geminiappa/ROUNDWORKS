@@ -15,7 +15,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   const tgUser = tg?.initDataUnsafe?.user || null;
-  const SAVE_KEY = tgUser ? `roundworks-save-tg-${tgUser.id}` : 'roundworks-save-v1';
+  const SAVE_KEY = tgUser ? `roundworks-save-tg-v2-${tgUser.id}` : 'roundworks-save-v2';
   const CLOUD_ID_KEY = 'roundworks-cloud-player-v1';
   const CLOUD_TOKEN_KEY = 'roundworks-cloud-token-v1';
   const API_BASE = (window.ROUNDWORKS_API_URL || '').replace(/\/$/, '');
@@ -80,7 +80,6 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     lastSavedAt: Date.now(),
     showHint: true,
     lowPerformance: false,
-    soundOn: false
   });
 
   let state = freshState();
@@ -97,18 +96,18 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   let worldHeight = 0;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf5f5f2);
-  scene.fog = new THREE.Fog(0xf5f5f2, 22, 42);
+  scene.background = new THREE.Color(0xf3f8f4);
+  scene.fog = new THREE.Fog(0xf3f8f4, 22, 42);
   const camera = new THREE.OrthographicCamera(-8, 8, 7, -7, 0.1, 80);
   camera.position.set(0, 18, 19);
   camera.lookAt(0, 0.2, 2.05);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.05 : 1.4));
   renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = true;
-  renderer.setClearColor(0xf5f5f2, 1);
+  renderer.setClearColor(0xf3f8f4, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -125,7 +124,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   const sun = new THREE.DirectionalLight(0xffffff, 2.15);
   sun.position.set(-7, 14, 8);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 5;
   sun.shadow.camera.left = -13;
   sun.shadow.camera.right = 13;
@@ -148,11 +147,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   const mats = {
     floor: new THREE.MeshStandardMaterial({ color: 0xffffff, map: concreteTexture, roughness: 0.96 }),
     tile: new THREE.LineBasicMaterial({ color: 0xd8d8d2, transparent: true, opacity: 0.48 }),
-    platform: new THREE.MeshStandardMaterial({ color: 0xe5e5e0, roughness: 0.62, metalness: 0.08 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.42, metalness: 0.22 }),
-    metal: new THREE.MeshStandardMaterial({ color: 0x777772, roughness: 0.3, metalness: 0.72 }),
-    paleMetal: new THREE.MeshStandardMaterial({ color: 0xc7c7c0, roughness: 0.36, metalness: 0.6 }),
-    line: new THREE.MeshStandardMaterial({ color: 0x999992, roughness: 0.82 }),
+    platform: new THREE.MeshStandardMaterial({ color: 0xe0f0e5, roughness: 0.58, metalness: 0.08 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x121b16, roughness: 0.38, metalness: 0.2 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x41845e, roughness: 0.3, metalness: 0.62 }),
+    paleMetal: new THREE.MeshStandardMaterial({ color: 0xa8d7b7, roughness: 0.34, metalness: 0.48 }),
+    line: new THREE.MeshStandardMaterial({ color: 0x76aa88, roughness: 0.78 }),
     white: new THREE.MeshStandardMaterial({ color: 0xfafaf7, roughness: 0.65 })
   };
 
@@ -318,6 +317,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   const crowdHeads=new THREE.InstancedMesh(crowdHeadGeo,new THREE.MeshStandardMaterial({color:0x777772,roughness:.95}),crowdCount);
   crowdBody.castShadow=false; crowdHeads.castShadow=false; city.add(crowdBody,crowdHeads);
   const crowdData=[]; const dummy=new THREE.Object3D();
+  let crowdUpdateAccumulator = 0;
+  const CROWD_UPDATE_INTERVAL = window.innerWidth < 700 ? 0.075 : 0.05;
   for(let i=0;i<crowdCount;i++){
     const side=i%4, lane=Math.floor(i/4), xBase=side<2?-7.2:7.2;
     const batch=Math.floor(lane/90);
@@ -325,18 +326,22 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     crowdData.push({x:xBase+spread+(Math.random()-.5)*1.8,z:-5.0+(lane%90)*.115,phase:Math.random()*Math.PI*2,speed:.35+Math.random()*.75,side});
   }
   function updateCity(dt,time){
-    buses.forEach(({bus,z,speed},i)=>{bus.position.x=((bus.position.x+speed*dt+15)%30)-15; bus.position.z=z;});
+    buses.forEach(({bus,z,speed})=>{bus.position.x=((bus.position.x+speed*dt+15)%30)-15; bus.position.z=z;});
+    sideEntrances.forEach((v,i)=>v.rotation.y=time*(i?-.55:.55));
+    crowdUpdateAccumulator += dt;
+    if (crowdUpdateAccumulator < CROWD_UPDATE_INTERVAL) return;
+    const crowdDt = crowdUpdateAccumulator;
+    crowdUpdateAccumulator = 0;
     const activeCrowdCount = getCityPopulation();
     crowdBody.count = activeCrowdCount;
     crowdHeads.count = activeCrowdCount;
     for(let i=0;i<activeCrowdCount;i++){
-      const c=crowdData[i]; c.phase+=dt*c.speed; const z=-5+( ((c.z+5+c.speed*dt)%10) );
+      const c=crowdData[i]; c.phase+=crowdDt*c.speed; const z=-5+( ((c.z+5+c.speed*crowdDt)%10) );
       const x=c.x+Math.sin(c.phase*.32)*.28; const y=.29+Math.abs(Math.sin(c.phase*2))*.025;
       dummy.position.set(x,y,z); dummy.rotation.set(0,c.side<2?Math.PI:0,Math.sin(c.phase)*.08); dummy.scale.setScalar(1); dummy.updateMatrix(); crowdBody.setMatrixAt(i,dummy.matrix);
       dummy.position.set(x,y+.22,z); dummy.rotation.set(0,0,0); dummy.updateMatrix(); crowdHeads.setMatrixAt(i,dummy.matrix);
     }
     crowdBody.instanceMatrix.needsUpdate=true; crowdHeads.instanceMatrix.needsUpdate=true;
-    sideEntrances.forEach((v,i)=>v.rotation.y=time*(i?-.55:.55));
   }
 
   function addBox(parent, geometry, material, position, castShadow = true) {
@@ -616,7 +621,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   function getVisibleQueueLimit() {
     if (state.lowPerformance) return 42;
     const demandGrowth = Math.floor(Math.log10(Math.max(1, state.waiting)) * 18);
-    return Math.min(180, 96 + demandGrowth + state.promotion * 2 + state.door);
+    return Math.min(140, 72 + demandGrowth + state.promotion * 2 + state.door);
   }
 
   function ensureQueueActors() {
@@ -906,7 +911,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     const rect = wrap.getBoundingClientRect();
     worldWidth = Math.max(1, rect.width);
     worldHeight = Math.max(1, rect.height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth<700 ? 1.25 : 1.8));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.05 : 1.4));
     renderer.setSize(worldWidth, worldHeight, false);
     const aspect = worldWidth / worldHeight;
     const viewHeight = 17.2;
@@ -1108,7 +1113,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     const percent = exactAdmitted / GOAL * 100;
     const percentText = percent === 0
       ? '0%'
-      : `${percent.toFixed(12).replace(/\.?0+$/, '')}%`;
+      : `${percent.toFixed(16).replace(/0+$/, '').replace(/\.$/, '')}%`;
+    if ($('stats-percent')) $('stats-percent').textContent = percentText;
     const exactCount = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(exactAdmitted);
     const exactGoal = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(GOAL);
     $('goal-percent').textContent = percentText;
@@ -1259,7 +1265,6 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     $('hint-toggle').checked = state.showHint;
     $('performance-toggle').checked = state.lowPerformance;
     $('canvas-hint').classList.toggle('hidden', !state.showHint || state.admitted > 0 || state.autodrive > 0);
-    $('sound-toggle').classList.toggle('active', state.soundOn);
   }
 
   function resetGame() {
@@ -1279,9 +1284,6 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   function bindEvents() {
-    const upgradeSection=document.querySelector('.upgrade-section');
-    const upgradeMount=$('upgrade-mount');
-    if(upgradeSection && upgradeMount) upgradeMount.appendChild(upgradeSection);
     document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{
       const tab=button.dataset.tab;
       document.querySelectorAll('.tab-button').forEach(b=>b.classList.toggle('active',b===button));
@@ -1307,10 +1309,6 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     renderer.domElement.addEventListener('pointercancel', onPointerUp);
     renderer.domElement.addEventListener('lostpointercapture', onPointerUp);
     $('settings-open').addEventListener('click', () => { setSettings(); $('settings-modal').hidden = false; });
-    $('save-now-button').addEventListener('click', () => saveGame(true));
-    $('export-save-button').addEventListener('click', exportSave);
-    $('import-save-button').addEventListener('click', () => $('import-save-file').click());
-    $('import-save-file').addEventListener('change', event => importSaveFile(event.target.files?.[0]));
     $('settings-close').addEventListener('click', () => $('settings-modal').hidden = true);
     $('settings-done').addEventListener('click', () => $('settings-modal').hidden = true);
     $('settings-modal').addEventListener('click', event => { if (event.target === $('settings-modal')) $('settings-modal').hidden = true; });
@@ -1320,18 +1318,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
       ensureQueueActors();
       saveGame();
     });
-    $('reset-button').addEventListener('click', () => {
-      const ok = window.confirm('Точно удалить весь прогресс компании? Это действие нельзя отменить.');
-      if (ok) resetGame();
-    });
-    $('sound-toggle').addEventListener('click', () => {
-      state.soundOn = !state.soundOn;
-      $('sound-toggle').classList.toggle('active', state.soundOn);
-      showToast(state.soundOn ? 'ЗВУКОВЫЕ ЭФФЕКТЫ БУДУТ ДОБАВЛЕНЫ ПОЗЖЕ' : 'ЗВУК ВЫКЛЮЧЕН');
-      saveGame();
-    });
     window.addEventListener('resize', resizeWorld);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); else lastFrame = performance.now(); });
     window.addEventListener('beforeunload', saveGame);
     window.addEventListener('pagehide', () => saveGame(false));
     window.addEventListener('pageshow', () => {
@@ -1354,11 +1342,16 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   function frame(now) {
+    if (document.hidden) {
+      lastFrame = now;
+      requestAnimationFrame(frame);
+      return;
+    }
     const dt = clamp((now - lastFrame) / 1000, 0, 0.05);
     lastFrame = now;
     update(dt);
     renderer.render(scene, camera);
-    if (now - lastUiUpdate > 150) {
+    if (now - lastUiUpdate > 180) {
       updateUI();
       lastUiUpdate = now;
     }
