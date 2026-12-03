@@ -1286,7 +1286,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   function bindEvents() {
     document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{
       const tab=button.dataset.tab;
-      document.querySelectorAll('.tab-button').forEach(b=>b.classList.toggle('active',b===button));
+      document.querySelectorAll('.tab-button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
       document.querySelectorAll('.tab-page').forEach(page=>page.classList.toggle('active',page.id===`page-${tab}`));
       if(tab==='overview') setTimeout(resizeWorld,30);
       if(tab==='stats') updateUI();
