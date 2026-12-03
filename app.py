@@ -283,6 +283,34 @@ def put_save():
     return jsonify(status='saved', playerId=pid)
 
 
+@app.get('/api/leaderboard')
+def leaderboard():
+    try:
+        with db() as conn:
+            rows = conn.execute("""
+                SELECT
+                    player_id,
+                    COALESCE((save_data #>> '{state,lifetimeAdmitted}')::numeric,
+                             (save_data #>> '{state,admitted}')::numeric, 0) AS admitted,
+                    COALESCE((save_data #>> '{state,prestige}')::integer, 0) AS prestige
+                FROM player_saves
+                ORDER BY admitted DESC, prestige DESC, updated_at ASC
+                LIMIT 25
+            """).fetchall()
+        players = []
+        for player_id, admitted, prestige in rows:
+            suffix = str(player_id).replace('tg_', '')[-4:]
+            players.append({
+                'name': f'Игрок {suffix}',
+                'admitted': int(admitted or 0),
+                'prestige': int(prestige or 0)
+            })
+        return jsonify(players=players)
+    except Exception:
+        app.logger.exception('Leaderboard query failed')
+        return jsonify(error='leaderboard unavailable'), 503
+
+
 @app.get('/')
 def index():
     return send_from_directory(ROOT, 'index.html')

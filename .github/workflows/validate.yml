@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - redesign/green-white-experience
+      - feature/roundworks-management-systems
   pull_request:
     branches:
       - main

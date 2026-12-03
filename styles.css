@@ -275,3 +275,37 @@ button{font-family:var(--sans)}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
 }
+
+
+/* ROUNDWORKS Empire Management */
+.tabbar{flex-wrap:wrap}
+.management-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.management-card{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-height:168px;padding:18px;text-align:left;border:1px solid #dce9df;border-radius:16px;background:linear-gradient(145deg,#fff,#f7fbf8);box-shadow:0 7px 22px #17552b08;color:#183b25;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.management-card:hover:not(:disabled){transform:translateY(-3px);border-color:#9ccbab;box-shadow:0 12px 28px #17552b15}
+.management-card:disabled{opacity:.55;cursor:not-allowed}
+.management-symbol{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#e8f5eb;color:#16834a;font-size:20px}
+.management-card>strong{font-size:13px}
+.management-card>small{font-size:10px;line-height:1.5;color:#718579;min-height:30px}
+.management-level{font:8px var(--mono);color:#8a9b8e}
+.management-cost{margin-top:auto;font:700 14px var(--mono);color:#16834a}
+.empire-section{margin-top:25px}
+.empire-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 28px}
+.empire-metric{padding:17px;border:1px solid #dce9df;border-radius:15px;background:#fff}
+.empire-metric span{display:block;font:8px var(--mono);color:#7b9181}
+.empire-metric strong{display:block;margin-top:10px;font:700 clamp(16px,2vw,23px) var(--mono);color:#1c432b}
+.empire-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.empire-panel{padding:20px;border:1px solid #dce9df;border-radius:16px;background:#fff}
+.empire-panel h2,.prestige-panel h2{margin:9px 0 14px;color:#1d402a;font-size:19px}
+.empire-panel p,.prestige-panel p{color:#7a8e80;font-size:11px;line-height:1.65}
+.achievement-total{font:700 30px var(--mono);color:#16834a}
+.prestige-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px;border:1px solid #cfe6d5;border-radius:17px;background:linear-gradient(120deg,#eff9f1,#fff)}
+.prestige-panel .primary-button{flex-shrink:0;padding:0 20px}
+.prestige-panel .primary-button:disabled{opacity:.45;cursor:not-allowed}
+.leaderboard{overflow:hidden;border:1px solid #dce9df;border-radius:14px;background:#fff}
+.leader-row{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid #edf2ee;font-size:11px;color:#31513b}
+.leader-row:last-child{border-bottom:0}
+.leader-row>b{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#e8f5eb;color:#16834a}
+.leader-row strong{font:700 11px var(--mono);color:#16834a}
+.muted-note{padding:16px;color:#87988b;font-size:11px}
+@media(max-width:800px){.management-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.empire-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.management-grid{grid-template-columns:1fr}.management-card{min-height:138px}.empire-columns{grid-template-columns:1fr}.prestige-panel{align-items:stretch;flex-direction:column}.prestige-panel .primary-button{width:100%}.empire-metric{padding:13px}.empire-metric strong{font-size:17px}}
