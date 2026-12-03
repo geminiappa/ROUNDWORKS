@@ -127,36 +127,120 @@ def game_menu(app_url: str) -> dict:
     }
 
 
-def send_game_menu(chat_id: int, app_url: str):
-    telegram_api('sendMessage', {
-        'chat_id': chat_id,
-        'text': (
-            '<b>ROUNDWORKS</b> · HUMAN FLOW\n\n'
-            'Твоя компания начинается здесь. Управляй проходной, развивай систему и '
-            'пропусти миллиарды посетителей.\n\n'
-            'Нажми кнопку ниже, чтобы открыть игру.'
-        ),
-        'parse_mode': 'HTML',
-        'reply_markup': game_menu(app_url)
-    })
+def bot_keyboard(app_url):
+    return {'inline_keyboard': [
+        [{'text':'🟩 ИГРАТЬ','web_app':{'url':app_url}}],
+        [{'text':'📊 Моя проходная','callback_data':'my_stats'},{'text':'👤 Профиль','callback_data':'profile'}],
+        [{'text':'🎯 Задания','callback_data':'tasks'},{'text':'🎁 Награда дня','callback_data':'daily'}],
+        [{'text':'🏆 Рейтинг','callback_data':'rating'},{'text':'👥 Пригласить','callback_data':'invite'}],
+        [{'text':'❔ Помощь','callback_data':'help'},support_button()]
+    ]}
+
+
+def send_game_menu(chat_id, app_url, first_name=''):
+    greeting = ', ' + first_name if first_name else ''
+    telegram_api('sendMessage', {'chat_id':chat_id,
+        'text':'<b>ROUNDWORKS</b> · ЦЕНТР УПРАВЛЕНИЯ' + greeting + '\n\n'
+        'Твоя проходная работает, а компания развивается. Следи за показателями, забирай ежедневные награды и соревнуйся с другими игроками.\n\nВыбери раздел:',
+        'parse_mode':'HTML','reply_markup':bot_keyboard(app_url)})
+
+
+def bot_player(tg_id):
+    with db() as conn:
+        row=conn.execute('SELECT save_data FROM player_saves WHERE player_id=%s',(f'tg_{tg_id}',)).fetchone()
+    return row[0] if row else None
+
+
+def cash(value):
+    try:
+        return '$' + format(float(value), ',.0f').replace(',', ' ')
+    except (TypeError,ValueError):
+        return '$0'
+
+
+def bot_stats(tg_user):
+    saved=bot_player(tg_user.get('id'))
+    if not saved:
+        return 'Сначала нажми «ИГРАТЬ» и создай свою проходную.'
+    st=saved.get('state',{}) if isinstance(saved,dict) else {}
+    return ('<b>📊 ТВОЯ ПРОХОДНАЯ</b>\n\n'
+        '💰 Баланс: <b>'+cash(st.get('money',0))+'</b>\n'
+        '🚶 Пропущено: <b>'+format(int(st.get('lifetimeAdmitted',st.get('admitted',0)) or 0),',').replace(',',' ')+'</b>\n'
+        '👥 Сотрудники: <b>'+str(sum((st.get('staff') or {}).values()))+'</b>\n'
+        '⭐ Престиж: <b>'+str(int(st.get('prestige',0) or 0))+'</b>\n'
+        '🏅 Репутация: <b>'+str(int(st.get('reputation',100) or 0))+'%</b>')
+
+
+def bot_action(action, chat_id, tg_user, app_url):
+    saved=bot_player(tg_user.get('id'))
+    st=saved.get('state',{}) if isinstance(saved,dict) else {}
+    if action=='my_stats':
+        body=bot_stats(tg_user)
+    elif action=='profile':
+        username='@'+tg_user['username'] if tg_user.get('username') else 'не указан'
+        body=('<b>👤 ПРОФИЛЬ</b>\n\nИмя: <b>'+str(tg_user.get('first_name','Игрок'))+
+              '</b>\nTelegram: <b>'+username+'</b>\nID: <code>'+str(tg_user.get('id'))+
+              '</code>\nСтатус: <b>'+('Игра создана' if saved else 'Новый игрок')+'</b>')
+    elif action=='tasks':
+        admitted=int(st.get('lifetimeAdmitted',st.get('admitted',0)) or 0)
+        staff=sum((st.get('staff') or {}).values())
+        body=('<b>🎯 ЗАДАНИЯ ДИСПЕТЧЕРА</b>\n\n'
+          + ('✅' if admitted>=100 else '▫️')+' Пропусти 100 посетителей: '+str(min(100,admitted))+'/100\n'
+          + ('✅' if staff>=1 else '▫️')+' Найми первого сотрудника: '+str(min(1,staff))+'/1\n'
+          + ('✅' if (st.get('buildings') or {}).get('extraGate',0)>=1 else '▫️')+' Построй дополнительный вход\n\nВыполняй цели в игре!')
+    elif action=='daily':
+        if not saved:
+            body='Сначала открой игру и создай проходную — тогда сможешь забрать награду.'
+        else:
+            with db() as conn:
+                conn.execute('CREATE TABLE IF NOT EXISTS bot_daily_claims (telegram_id BIGINT PRIMARY KEY, claimed_on DATE NOT NULL, streak INTEGER NOT NULL DEFAULT 1)')
+                claim=conn.execute('SELECT claimed_on,streak FROM bot_daily_claims WHERE telegram_id=%s FOR UPDATE',(tg_user['id'],)).fetchone()
+                today=conn.execute('SELECT CURRENT_DATE').fetchone()[0]
+                if claim and claim[0]==today:
+                    body='🎁 <b>НАГРАДА УЖЕ ПОЛУЧЕНА</b>\n\nВозвращайся завтра!'
+                else:
+                    streak=claim[1]+1 if claim and (today-claim[0]).days==1 else 1
+                    reward=min(2500,250+(streak-1)*100)
+                    updated=conn.execute("""
+                      UPDATE player_saves SET save_data=jsonb_set(
+                        jsonb_set(save_data,'{state,money}',to_jsonb(COALESCE((save_data #>> '{state,money}')::numeric,0)+%s),true),
+                        '{state,totalEarned}',to_jsonb(COALESCE((save_data #>> '{state,totalEarned}')::numeric,0)+%s),true),
+                        updated_at=NOW() WHERE player_id=%s
+                    """,(reward,reward,'tg_'+str(tg_user['id'])))
+                    conn.execute("""INSERT INTO bot_daily_claims(telegram_id,claimed_on,streak) VALUES(%s,%s,%s)
+                      ON CONFLICT(telegram_id) DO UPDATE SET claimed_on=EXCLUDED.claimed_on,streak=EXCLUDED.streak""",(tg_user['id'],today,streak))
+                    body=('🎉 <b>НАГРАДА ПОЛУЧЕНА!</b>\n\nНачислено <b>'+cash(reward)+'</b>.\n🔥 Серия: <b>'+str(streak)+' дней</b>.') if updated.rowcount else 'Не удалось начислить награду. Сначала открой игру.'
+    elif action=='rating':
+        with db() as conn:
+            rows=conn.execute("""SELECT player_id,COALESCE((save_data #>> '{state,lifetimeAdmitted}')::numeric,(save_data #>> '{state,admitted}')::numeric,0) AS n FROM player_saves ORDER BY n DESC LIMIT 10""").fetchall()
+        body='<b>🏆 ТОП-10 ROUNDWORKS</b>\n\n'+('\n'.join(str(i)+'. Игрок <code>'+str(pid).replace('tg_','')[-4:]+'</code> — <b>'+format(int(n),',').replace(',',' ')+'</b>' for i,(pid,n) in enumerate(rows,1)) if rows else 'Рейтинг пока пуст. Стань первым!')
+    elif action=='invite':
+        me=telegram_api('getMe',{}).get('result',{})
+        bot_name=me.get('username','')
+        body='<b>👥 ПРИГЛАШАЙ ДРУЗЕЙ</b>\n\nОтправь другу ссылку на ROUNDWORKS:\n\n<code>'+('https://t.me/'+bot_name+'?start=ref_'+str(tg_user.get('id')) if bot_name else 'Ссылка пока недоступна')+'</code>'
+    elif action=='help':
+        body='<b>❔ ПОМОЩЬ</b>\n\n/start — меню\n/stats — показатели\n/daily — ежедневная награда\n/rating — рейтинг\n/invite — пригласить друзей\n\nПрогресс привязан к твоему Telegram-аккаунту.'
+    elif action=='support':
+        if SUPPORT_URL.startswith(('https://','http://')):
+            telegram_api('sendMessage',{'chat_id':chat_id,'text':'Написать администратору можно здесь:','reply_markup':{'inline_keyboard':[[{'text':'Написать администратору','url':SUPPORT_URL}]]}})
+            return
+        body='Контакт администратора пока не указан. Подключим прямую ссылку на Telegram администратора.'
+    else:
+        return
+    telegram_api('sendMessage',{'chat_id':chat_id,'text':body,'parse_mode':'HTML','reply_markup':bot_keyboard(app_url)})
 
 
 def setup_telegram_webhook():
     if not BOT_TOKEN or not WEBAPP_URL:
         return
     try:
-        webhook_url = f"{WEBAPP_URL}/telegram/webhook"
-        telegram_api('setWebhook', {
-            'url': webhook_url,
-            'allowed_updates': ['message', 'callback_query']
-        })
-        telegram_api('setChatMenuButton', {
-            'menu_button': {
-                'type': 'web_app',
-                'text': 'Играть',
-                'web_app': {'url': WEBAPP_URL}
-            }
-        })
+        telegram_api('setWebhook',{'url':WEBAPP_URL+'/telegram/webhook','allowed_updates':['message','callback_query']})
+        telegram_api('setChatMenuButton',{'menu_button':{'type':'web_app','text':'Играть','web_app':{'url':WEBAPP_URL}}})
+        telegram_api('setMyCommands',{'commands':[
+          {'command':'start','description':'Главное меню'},{'command':'play','description':'Запустить игру'},
+          {'command':'stats','description':'Моя проходная'},{'command':'daily','description':'Награда дня'},
+          {'command':'rating','description':'Глобальный рейтинг'},{'command':'invite','description':'Пригласить друзей'},
+          {'command':'help','description':'Помощь'}]})
     except Exception:
         app.logger.exception('Failed to configure Telegram webhook')
 
@@ -164,74 +248,36 @@ def setup_telegram_webhook():
 @app.post('/telegram/webhook')
 def telegram_webhook():
     if not BOT_TOKEN:
-        return jsonify(ok=False, error='BOT_TOKEN not set'), 503
-
-    update = request.get_json(silent=True) or {}
-    app_url = WEBAPP_URL or request.url_root.rstrip('/').replace('http://', 'https://', 1)
-
-    callback = update.get('callback_query') or {}
+        return jsonify(ok=False,error='BOT_TOKEN not set'),503
+    update=request.get_json(silent=True) or {}
+    app_url=WEBAPP_URL or request.url_root.rstrip('/').replace('http://','https://',1)
+    callback=update.get('callback_query') or {}
     if callback:
-        callback_id = callback.get('id')
-        callback_data = callback.get('data', '')
-        callback_message = callback.get('message') or {}
-        chat_id = (callback_message.get('chat') or {}).get('id')
         try:
-            if callback_id:
-                telegram_api('answerCallbackQuery', {'callback_query_id': callback_id})
-            if chat_id and callback_data == 'about':
-                telegram_api('sendMessage', {
-                    'chat_id': chat_id,
-                    'text': (
-                        '<b>О ROUNDWORKS</b>\n\n'
-                        'ROUNDWORKS — экономическая 3D-игра о потоке людей. '
-                        'Раскручивай проходную, улучшай оборудование и развивай свой комплекс.'
-                    ),
-                    'parse_mode': 'HTML',
-                    'reply_markup': game_menu(app_url)
-                })
-            elif chat_id and callback_data == 'support':
-                if SUPPORT_URL.startswith(('https://', 'http://')):
-                    keyboard = {'inline_keyboard': [[{'text': 'Открыть поддержку', 'url': SUPPORT_URL}]]}
-                    support_text = 'Связаться с поддержкой ROUNDWORKS можно по кнопке ниже.'
-                else:
-                    keyboard = {'inline_keyboard': [[{'text': 'В меню игры', 'web_app': {'url': app_url}}]]}
-                    support_text = (
-                        'Контакт поддержки пока не подключён. '
-                        'Администратор может добавить ссылку на контакт в переменную SUPPORT_URL на Render.'
-                    )
-                telegram_api('sendMessage', {
-                    'chat_id': chat_id,
-                    'text': support_text,
-                    'reply_markup': keyboard
-                })
+            if callback.get('id'):
+                telegram_api('answerCallbackQuery',{'callback_query_id':callback['id']})
+            msg=callback.get('message') or {}
+            chat_id=(msg.get('chat') or {}).get('id')
+            if chat_id:
+                bot_action(callback.get('data',''),chat_id,callback.get('from') or {},app_url)
         except Exception:
             app.logger.exception('Failed to process Telegram callback')
         return jsonify(ok=True)
-
-    message = update.get('message') or {}
-    chat_id = (message.get('chat') or {}).get('id')
-    text = (message.get('text') or '').strip().lower()
+    message=update.get('message') or {}
+    chat_id=(message.get('chat') or {}).get('id')
+    tg_user=message.get('from') or {}
+    raw=(message.get('text') or '').strip()
+    command=raw.split()[0].split('@')[0].lower() if raw else ''
     if chat_id:
         try:
-            if text.startswith(('/start', '/play', '/help')):
-                send_game_menu(chat_id, app_url)
-            elif text.startswith('/support'):
-                if SUPPORT_URL.startswith(('https://', 'http://')):
-                    telegram_api('sendMessage', {
-                        'chat_id': chat_id,
-                        'text': 'Связаться с поддержкой ROUNDWORKS можно по кнопке ниже.',
-                        'reply_markup': {'inline_keyboard': [[{'text': 'Открыть поддержку', 'url': SUPPORT_URL}]]}
-                    })
-                else:
-                    telegram_api('sendMessage', {
-                        'chat_id': chat_id,
-                        'text': 'Поддержка пока не подключена. Администратор проекта может указать SUPPORT_URL в настройках Render.'
-                    })
-            elif text and not text.startswith('/'):
-                send_game_menu(chat_id, app_url)
+            if command in ('/start','/play'):
+                send_game_menu(chat_id,app_url,tg_user.get('first_name',''))
+            elif command in ('/stats','/daily','/rating','/invite','/help','/support'):
+                bot_action({'/stats':'my_stats','/daily':'daily','/rating':'rating','/invite':'invite','/help':'help','/support':'support'}[command],chat_id,tg_user,app_url)
+            elif raw and not raw.startswith('/'):
+                send_game_menu(chat_id,app_url,tg_user.get('first_name',''))
         except Exception:
             app.logger.exception('Failed to handle Telegram message')
-
     return jsonify(ok=True)
 
 @app.get('/api/health')
