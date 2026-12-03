@@ -15,6 +15,8 @@ app = Flask(__name__, static_folder=ROOT)
 DATABASE_URL = os.environ.get('DATABASE_URL', '').replace('postgres://', 'postgresql://', 1)
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '').strip()
 WEBAPP_URL = os.environ.get('WEBAPP_URL', '').strip().rstrip('/')
+SUPPORT_URL = os.environ.get('SUPPORT_URL', '').strip()
+RESET_MIGRATION_KEY = 'roundworks_green_white_new_start_2026_12_v1'
 
 
 def db():
@@ -36,6 +38,26 @@ def init_db():
             ALTER TABLE player_saves
             ALTER COLUMN player_id TYPE TEXT USING player_id::text
         ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS roundworks_migrations (
+                migration_key TEXT PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        ''')
+        # This requested new-start migration runs exactly once.
+        # The marker and DELETE share the same transaction, so deploy retries are safe.
+        applied = conn.execute('''
+            INSERT INTO roundworks_migrations(migration_key)
+            VALUES (%s)
+            ON CONFLICT (migration_key) DO NOTHING
+            RETURNING migration_key
+        ''', (RESET_MIGRATION_KEY,)).fetchone()
+        if applied:
+            deleted = conn.execute('DELETE FROM player_saves')
+            app.logger.warning(
+                'ROUNDWORKS new-start migration completed; removed %s player save rows.',
+                deleted.rowcount
+            )
 
 
 def verify_telegram_init_data(init_data: str) -> dict | None:
@@ -77,27 +99,64 @@ def resolve_player_auth(req, explicit_player_id: str = ''):
     return pid, digest
 
 
+def telegram_api(method: str, payload: dict) -> dict:
+    response = requests.post(
+        f"https://api.telegram.org/bot{BOT_TOKEN}/{method}",
+        json=payload,
+        timeout=8
+    )
+    response.raise_for_status()
+    result = response.json()
+    if not result.get('ok'):
+        raise RuntimeError(f"Telegram API {method} failed: {result}")
+    return result
+
+
+def support_button() -> dict:
+    if SUPPORT_URL.startswith(('https://', 'http://')):
+        return {'text': '⬜ Поддержка', 'url': SUPPORT_URL}
+    return {'text': '⬜ Поддержка', 'callback_data': 'support'}
+
+
+def game_menu(app_url: str) -> dict:
+    return {
+        'inline_keyboard': [
+            [{'text': '🟩 ИГРАТЬ В ROUNDWORKS', 'web_app': {'url': app_url}}],
+            [support_button(), {'text': '⬜ ОБ ИГРЕ', 'callback_data': 'about'}]
+        ]
+    }
+
+
+def send_game_menu(chat_id: int, app_url: str):
+    telegram_api('sendMessage', {
+        'chat_id': chat_id,
+        'text': (
+            '<b>ROUNDWORKS</b> · HUMAN FLOW\n\n'
+            'Твоя компания начинается здесь. Управляй проходной, развивай систему и '
+            'пропусти миллиарды посетителей.\n\n'
+            'Нажми кнопку ниже, чтобы открыть игру.'
+        ),
+        'parse_mode': 'HTML',
+        'reply_markup': game_menu(app_url)
+    })
+
+
 def setup_telegram_webhook():
     if not BOT_TOKEN or not WEBAPP_URL:
         return
     try:
         webhook_url = f"{WEBAPP_URL}/telegram/webhook"
-        requests.post(
-            f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
-            json={'url': webhook_url, 'allowed_updates': ['message']},
-            timeout=6
-        )
-        requests.post(
-            f"https://api.telegram.org/bot{BOT_TOKEN}/setChatMenuButton",
-            json={
-                'menu_button': {
-                    'type': 'web_app',
-                    'text': 'Играть',
-                    'web_app': {'url': WEBAPP_URL}
-                }
-            },
-            timeout=6
-        )
+        telegram_api('setWebhook', {
+            'url': webhook_url,
+            'allowed_updates': ['message', 'callback_query']
+        })
+        telegram_api('setChatMenuButton', {
+            'menu_button': {
+                'type': 'web_app',
+                'text': 'Играть',
+                'web_app': {'url': WEBAPP_URL}
+            }
+        })
     except Exception:
         app.logger.exception('Failed to configure Telegram webhook')
 
@@ -108,37 +167,72 @@ def telegram_webhook():
         return jsonify(ok=False, error='BOT_TOKEN not set'), 503
 
     update = request.get_json(silent=True) or {}
-    message = update.get('message') or {}
-    chat = message.get('chat') or {}
-    chat_id = chat.get('id')
-    text = (message.get('text') or '').strip()
+    app_url = WEBAPP_URL or request.url_root.rstrip('/').replace('http://', 'https://', 1)
 
-    if chat_id and text.startswith('/start'):
-        app_url = WEBAPP_URL or request.url_root.rstrip('/').replace('http://', 'https://', 1)
-        payload = {
-            'chat_id': chat_id,
-            'text': (
-                '<b>ROUNDWORKS — Human Flow</b>\n\n'
-                'Управляй вращающимся входом, развивай городской комплекс и пропусти всё человечество.\n'
-                'Прогресс автоматически сохраняется в облаке вашего Telegram-аккаунта.'
-            ),
-            'parse_mode': 'HTML',
-            'reply_markup': {
-                'inline_keyboard': [[
-                    {
-                        'text': '▶ Запустить игру',
-                        'web_app': {'url': app_url}
-                    }
-                ]]
-            }
-        }
+    callback = update.get('callback_query') or {}
+    if callback:
+        callback_id = callback.get('id')
+        callback_data = callback.get('data', '')
+        callback_message = callback.get('message') or {}
+        chat_id = (callback_message.get('chat') or {}).get('id')
         try:
-            requests.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", json=payload, timeout=6)
+            if callback_id:
+                telegram_api('answerCallbackQuery', {'callback_query_id': callback_id})
+            if chat_id and callback_data == 'about':
+                telegram_api('sendMessage', {
+                    'chat_id': chat_id,
+                    'text': (
+                        '<b>О ROUNDWORKS</b>\n\n'
+                        'ROUNDWORKS — экономическая 3D-игра о потоке людей. '
+                        'Раскручивай проходную, улучшай оборудование и развивай свой комплекс.'
+                    ),
+                    'parse_mode': 'HTML',
+                    'reply_markup': game_menu(app_url)
+                })
+            elif chat_id and callback_data == 'support':
+                if SUPPORT_URL.startswith(('https://', 'http://')):
+                    keyboard = {'inline_keyboard': [[{'text': 'Открыть поддержку', 'url': SUPPORT_URL}]]}
+                    support_text = 'Связаться с поддержкой ROUNDWORKS можно по кнопке ниже.'
+                else:
+                    keyboard = {'inline_keyboard': [[{'text': 'В меню игры', 'web_app': {'url': app_url}}]]}
+                    support_text = (
+                        'Контакт поддержки пока не подключён. '
+                        'Администратор может добавить ссылку на контакт в переменную SUPPORT_URL на Render.'
+                    )
+                telegram_api('sendMessage', {
+                    'chat_id': chat_id,
+                    'text': support_text,
+                    'reply_markup': keyboard
+                })
         except Exception:
-            app.logger.exception('Failed to send Telegram start message')
+            app.logger.exception('Failed to process Telegram callback')
+        return jsonify(ok=True)
+
+    message = update.get('message') or {}
+    chat_id = (message.get('chat') or {}).get('id')
+    text = (message.get('text') or '').strip().lower()
+    if chat_id:
+        try:
+            if text.startswith(('/start', '/play', '/help')):
+                send_game_menu(chat_id, app_url)
+            elif text.startswith('/support'):
+                if SUPPORT_URL.startswith(('https://', 'http://')):
+                    telegram_api('sendMessage', {
+                        'chat_id': chat_id,
+                        'text': 'Связаться с поддержкой ROUNDWORKS можно по кнопке ниже.',
+                        'reply_markup': {'inline_keyboard': [[{'text': 'Открыть поддержку', 'url': SUPPORT_URL}]]}
+                    })
+                else:
+                    telegram_api('sendMessage', {
+                        'chat_id': chat_id,
+                        'text': 'Поддержка пока не подключена. Администратор проекта может указать SUPPORT_URL в настройках Render.'
+                    })
+            elif text and not text.startswith('/'):
+                send_game_menu(chat_id, app_url)
+        except Exception:
+            app.logger.exception('Failed to handle Telegram message')
 
     return jsonify(ok=True)
-
 
 @app.get('/api/health')
 def health():
