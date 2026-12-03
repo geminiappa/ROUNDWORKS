@@ -16,6 +16,7 @@ DATABASE_URL = os.environ.get('DATABASE_URL', '').replace('postgres://', 'postgr
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '').strip()
 WEBAPP_URL = os.environ.get('WEBAPP_URL', '').strip().rstrip('/')
 SUPPORT_URL = os.environ.get('SUPPORT_URL', '').strip()
+ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', '').strip().lstrip('@')
 RESET_MIGRATION_KEY = 'roundworks_green_white_new_start_2026_12_v1'
 
 
@@ -113,8 +114,10 @@ def telegram_api(method: str, payload: dict) -> dict:
 
 
 def support_button() -> dict:
+    if ADMIN_USERNAME:
+        return {'text': '⬜ Администратор', 'url': f'https://t.me/{ADMIN_USERNAME}'}
     if SUPPORT_URL.startswith(('https://', 'http://')):
-        return {'text': '⬜ Поддержка', 'url': SUPPORT_URL}
+        return {'text': '⬜ Администратор', 'url': SUPPORT_URL}
     return {'text': '⬜ Поддержка', 'callback_data': 'support'}
 
 
@@ -193,6 +196,7 @@ def bot_action(action, chat_id, tg_user, app_url):
             body='Сначала открой игру и создай проходную — тогда сможешь забрать награду.'
         else:
             with db() as conn:
+                conn.execute('SELECT pg_advisory_xact_lock(%s)', (int(tg_user['id']),))
                 conn.execute('CREATE TABLE IF NOT EXISTS bot_daily_claims (telegram_id BIGINT PRIMARY KEY, claimed_on DATE NOT NULL, streak INTEGER NOT NULL DEFAULT 1)')
                 claim=conn.execute('SELECT claimed_on,streak FROM bot_daily_claims WHERE telegram_id=%s FOR UPDATE',(tg_user['id'],)).fetchone()
                 today=conn.execute('SELECT CURRENT_DATE').fetchone()[0]
@@ -221,10 +225,11 @@ def bot_action(action, chat_id, tg_user, app_url):
     elif action=='help':
         body='<b>❔ ПОМОЩЬ</b>\n\n/start — меню\n/stats — показатели\n/daily — ежедневная награда\n/rating — рейтинг\n/invite — пригласить друзей\n\nПрогресс привязан к твоему Telegram-аккаунту.'
     elif action=='support':
-        if SUPPORT_URL.startswith(('https://','http://')):
-            telegram_api('sendMessage',{'chat_id':chat_id,'text':'Написать администратору можно здесь:','reply_markup':{'inline_keyboard':[[{'text':'Написать администратору','url':SUPPORT_URL}]]}})
+        admin_url = 'https://t.me/' + ADMIN_USERNAME if ADMIN_USERNAME else SUPPORT_URL
+        if admin_url.startswith(('https://','http://')):
+            telegram_api('sendMessage',{'chat_id':chat_id,'text':'Написать администратору ROUNDWORKS можно напрямую:','reply_markup':{'inline_keyboard':[[{'text':'Написать администратору','url':admin_url}]]}})
             return
-        body='Контакт администратора пока не указан. Подключим прямую ссылку на Telegram администратора.'
+        body='Telegram администратора пока не настроен. Добавь его username в переменную ADMIN_USERNAME на Render.'
     else:
         return
     telegram_api('sendMessage',{'chat_id':chat_id,'text':body,'parse_mode':'HTML','reply_markup':bot_keyboard(app_url)})
