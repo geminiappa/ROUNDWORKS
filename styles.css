@@ -44,3 +44,7 @@
   .finance-metrics strong{font-size:11px;overflow-wrap:anywhere}
   .finance-metrics span{font-size:7px;letter-spacing:0}
 }
+
+/* Occupancy is shown as occupied/capacity, including on compact screens. */
+.world-stat:nth-child(2) strong{font-size:11px;letter-spacing:-.04em}
+@media(max-width:480px){.world-stat:nth-child(2) strong{font-size:9px}}
