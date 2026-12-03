@@ -16,3 +16,24 @@
 
 /* v0.6.1 — save management */
 .save-panel{margin-top:20px;padding:16px;border:1px solid #deded8;border-radius:9px;background:linear-gradient(145deg,#fff,#f1f1ed)}.save-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.save-panel-head strong,.save-panel-head small{display:block}.save-panel-head strong{font-size:12px}.save-panel-head small{font-size:9px;color:#888;margin-top:5px}.save-indicator{font:8px var(--mono);color:#888;white-space:nowrap}.save-indicator.saved{color:#477653}.save-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.save-action{min-height:38px;padding:8px 9px;border:1px solid #d6d6d0;border-radius:5px;background:#fff;color:#222;font:8px var(--mono);letter-spacing:.025em;cursor:pointer;transition:.18s}.save-action:hover{border-color:#222;background:#f8f8f5}.save-action.primary{background:#171717;color:#fff;border-color:#171717}.save-action.primary:hover{background:#333}.save-help{font-size:9px;line-height:1.6;color:#888;margin:11px 0 0}@media(max-width:520px){.save-panel{padding:12px}.save-actions{grid-template-columns:1fr}.save-action{min-height:42px;font-size:9px}}
+
+
+/* ROUNDWORKS progression UI: keep expanded crowd and stats readable on phones. */
+.main-layout,.game-column,.management-column,.content-page{min-width:0}
+.stats-grid,.feature-grid{min-width:0}
+.stat-card strong{overflow-wrap:anywhere}
+.upgrade-info>small{line-height:1.45}
+@media(max-width:800px){
+  body{overflow-x:hidden}
+  .app-shell{width:100%;max-width:100%}
+  .main-layout{grid-template-columns:minmax(0,1fr)}
+  .tab-page .main-layout{min-width:0}
+  .canvas-wrap{width:100%;height:clamp(320px,88vw,470px)}
+  .upgrade-card:hover:not(:disabled){transform:none}
+}
+@media(max-width:380px){
+  .world-stat>span:nth-child(2){font-size:6px}
+  .world-stat strong{font-size:9px}
+  .spin-button{flex-basis:145px}
+  .action-note{font-size:7px}
+}
