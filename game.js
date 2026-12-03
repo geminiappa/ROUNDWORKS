@@ -729,8 +729,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     const fractionalArrivals = (Number(state.visitorsFraction) || 0) + visitorRate() * seconds;
     const arrivals = Math.floor(fractionalArrivals);
     state.visitorsFraction = fractionalArrivals - arrivals;
+    const previousArrived = Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting);
     state.waiting += arrivals;
-    state.totalArrived = Math.max(Number(state.totalArrived) || 0, state.admitted + state.waiting);
+    state.totalArrived = previousArrived + arrivals;
 
     const people = Math.min(state.waiting, Math.floor(getAutoEstimatedAdmissionRate() * seconds), Math.max(0, GOAL - state.admitted));
     state.waiting -= people;
