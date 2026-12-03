@@ -1167,7 +1167,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     if (key === 'autodrive') return state.autodrive
       ? `Автоматически: ${getAutoEstimatedAdmissionRate().toFixed(2)} чел. / сек`
       : 'Автоматическая работа и офлайн-прогресс';
-    if (key === 'door') return `${getPassengerCapacity()} мест · поток +${Math.round((1.05 ** state.door - 1) * 100)}% · ширина +${Math.round((getDoorScale() - 1) * 100)}%`;
+    if (key === 'door') return `${getPassengerCapacity()} мест · поток +${Math.min(150, state.door * 5)}% · ширина +${Math.round((getDoorScale() - 1) * 100)}%`;
     if (key === 'blades') return `${state.blades} лопастей · каждая новая добавляет место за оборот`;
     if (key === 'group') return `Группа ×${state.group} · ${seatsPerRotation().toFixed(1)} чел. за оборот`;
     if (key === 'ticket') return `Выручка $ ${state.ticket.toFixed(2)} за человека`;
