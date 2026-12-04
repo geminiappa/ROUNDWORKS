@@ -912,7 +912,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   const buildingInfo={extraGate:{name:'Дополнительный вход',cost:650,growth:1.85},security:{name:'Пункт контроля',cost:900,growth:1.9},rest:{name:'Комната персонала',cost:520,growth:1.8},parking:{name:'Транспортный узел',cost:780,growth:1.86}};
   const staffInfo={guards:{name:'Охранник',salary:.16,cost:85,icon:'◈',effect:'Снижает потери в очереди и повышает безопасность'},operators:{name:'Оператор',salary:.24,cost:125,icon:'⌘',effect:'Ускоряет обработку посетителей'},engineers:{name:'Инженер',salary:.32,cost:175,icon:'⚙',effect:'Снижает износ и ускоряет устранение аварий'}};
   const techInfo={fastScan:{name:'Быстрое сканирование',cost:420,growth:2.05},automation:{name:'Умная автоматика',cost:680,growth:2.1},analytics:{name:'Предиктивная аналитика',cost:950,growth:2.15}};
-  const staffCount=()=>Object.values(staffInfo).reduce((n,_,k)=>n+(Number(state.staff?.[k])||0),0);
+  const staffCount=()=>Object.keys(staffInfo).reduce((n,k)=>n+(Number(state.staff?.[k])||0),0);
   const staffMeta=(key)=>state.staffMeta?.[key]||{morale:100,fatigue:0,training:0,active:true};
   const staffCap=()=>4+(state.buildings?.rest||0)*4+(state.tech?.analytics||0)*2;
   const salaryRate=()=>Object.entries(staffInfo).reduce((n,[k,v])=>n+(Number(state.staff?.[k])||0)*v.salary,0)*(1-Math.min(.35,(state.buildings?.rest||0)*.07));
