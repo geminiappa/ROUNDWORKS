@@ -309,14 +309,3 @@ button{font-family:var(--sans)}
 .muted-note{padding:16px;color:#87988b;font-size:11px}
 @media(max-width:800px){.management-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.empire-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.management-grid{grid-template-columns:1fr}.management-card{min-height:138px}.empire-columns{grid-template-columns:1fr}.prestige-panel{align-items:stretch;flex-direction:column}.prestige-panel .primary-button{width:100%}.empire-metric{padding:13px}.empire-metric strong{font-size:17px}}
-
-
-/* Stage progression bar: clear milestone feedback on desktop and mobile. */
-.stage-progress-card{position:relative;overflow:hidden}
-.stage-progress-card:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,#16834b,#42c779);opacity:.85}
-.stage-progress-card .progress-top>div:first-child strong{display:block;margin-top:6px}
-.stage-progress-track{height:12px;background:#e1eee4;box-shadow:inset 0 1px 3px #1a5b2b0d}
-.stage-progress-track .progress-fill{background:linear-gradient(90deg,#16834b 0%,#25a85f 70%,#65d68e 100%);box-shadow:0 0 15px #25a85f55;position:relative}
-.stage-progress-track .progress-fill:after{content:"";position:absolute;right:0;top:50%;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #25a85f55;transform:translate(1px,-50%)}
-.stage-progress-card .progress-bottom{font-weight:700;letter-spacing:.035em}
-@media(max-width:540px){.stage-progress-track{height:10px}.stage-progress-card .progress-top{gap:8px}.stage-progress-card .progress-numbers{align-items:flex-end}}
