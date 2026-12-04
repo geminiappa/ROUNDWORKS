@@ -1132,7 +1132,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
     updateQueueVisuals(dt);
     updatePassengers(dt, omega);
-    state.operationsClock=(state.operationsClock||0)+dt;if(state.operationsClock>=5){const sec=state.operationsClock;state.operationsClock=0;const guard=staffMeta('guards');const pressure=Math.max(0,state.waiting-180);const loss=Math.min(state.waiting,Math.floor(pressure*.0009*sec/(1+(state.staff?.guards||0)*(guard.active?.32:.08))));if(loss>0){state.waiting-=loss;state.lostVisitors=(state.lostVisitors||0)+loss;state.reputation=clamp(state.reputation-loss*.012,0,100);}}
+    state.operationsClock=(state.operationsClock||0)+dt;if(state.operationsClock>=5){const sec=state.operationsClock;state.operationsClock=0;const guard=staffMeta('guards');const pressure=Math.max(0,state.waiting-180);const loss=Math.min(state.waiting,Math.floor(pressure*.0009*sec/(1+(state.staff?.guards||0)*(guard.active ? .32 : .08))));if(loss>0){state.waiting-=loss;state.lostVisitors=(state.lostVisitors||0)+loss;state.reputation=clamp(state.reputation-loss*.012,0,100);}}
     const c=currentContract();const gained=Math.max(0,state.admitted-(state.contract.lastAdmitted||0));state.contract.progress=Math.min(c.goal,state.contract.progress+gained);state.contract.lastAdmitted=state.admitted;if(state.contract.progress>=c.goal){state.money+=c.reward;state.contract.completed++;state.contract.id++;state.contract.progress=0;showToast('КОНТРАКТ ВЫПОЛНЕН: +'+money(c.reward));}checkAchievements();
     state.popups.forEach(p => {
       p.life -= dt;
