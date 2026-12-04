@@ -1172,10 +1172,32 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     $('goal-count').textContent = `${exactCount} / ${exactGoal} чел.`;
     $('goal-percent').title = `${exactAdmitted} из ${GOAL} человек — ${percent.toPrecision(14)}%`;
     $('goal-count').title = `Осталось ${new Intl.NumberFormat('ru-RU').format(GOAL - exactAdmitted)} человек`;
-    const progress = $('goal-progress');
-    progress.style.width = `${Math.max(0, Math.min(100, percent))}%`;
-    progress.setAttribute('aria-valuenow', String(percent));
-    progress.setAttribute('aria-valuetext', `${percentText} — ${exactCount} из ${exactGoal} человек`);
+    // Нижняя шкала показывает прогресс до следующего этапа, а не до 8,2 млрд.
+    const milestones = [
+      { target: 1_000, label: 'УРОВЕНЬ 02 · УНИВЕРМАГ' },
+      { target: 10_000, label: 'УРОВЕНЬ 03 · ТОРГОВЫЙ ЦЕНТР' },
+      { target: 1_000_000, label: 'УРОВЕНЬ 04 · ГЛАВНАЯ БАШНЯ' },
+      { target: 1_000_000_000, label: 'УРОВЕНЬ 05 · МИРОВОЙ ЦЕНТР' },
+      { target: GOAL, label: 'ФИНАЛЬНЫЙ ЭТАП' }
+    ];
+    const milestoneIndex = milestones.findIndex(item => exactAdmitted < item.target);
+    const milestone = milestones[milestoneIndex] || milestones[milestones.length - 1];
+    const previousTarget = milestoneIndex <= 0 ? 0 : milestones[milestoneIndex - 1].target;
+    const stageSpan = Math.max(1, milestone.target - previousTarget);
+    const stagePercent = Math.max(0, Math.min(100, (exactAdmitted - previousTarget) / stageSpan * 100));
+    const stagePercentText = `${stagePercent.toFixed(1)}%`;
+    const stageCount = new Intl.NumberFormat('ru-RU').format(exactAdmitted);
+    const stageTarget = new Intl.NumberFormat('ru-RU').format(milestone.target);
+    $('stage-progress-title').textContent = milestone.label;
+    $('stage-progress-percent').textContent = stagePercentText;
+    $('stage-progress-count').textContent = `${stageCount} / ${stageTarget} чел.`;
+    $('stage-progress-caption').textContent = `ОСТАЛОСЬ: ${new Intl.NumberFormat('ru-RU').format(Math.max(0, milestone.target - exactAdmitted))} ЧЕЛОВЕК`;
+    $('stage-progress-next').textContent = milestoneIndex === milestones.length - 1 ? 'ПОСЛЕДНИЙ ЭТАП' : 'СЛЕДУЮЩАЯ ЦЕЛЬ';
+    const progress = $('stage-progress-fill');
+    progress.style.width = `${stagePercent}%`;
+    const progressTrack = progress.parentElement;
+    progressTrack.setAttribute('aria-valuenow', String(stagePercent));
+    progressTrack.setAttribute('aria-valuetext', `${stagePercentText} — ${stageCount} из ${stageTarget} человек до этапа`);
     $('capacity-value').textContent = `≈${seatsPerRotation().toFixed(1)} чел. / оборот`;
     if ($('capacity-people')) $('capacity-people').textContent = `${getPassengerCapacity()} чел.`;
     $('ticket-value').textContent = `$${state.ticket.toFixed(2)}`;
