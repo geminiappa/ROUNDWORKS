@@ -1172,10 +1172,12 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     $('goal-count').textContent = `${exactCount} / ${exactGoal} чел.`;
     $('goal-percent').title = `${exactAdmitted} из ${GOAL} человек — ${percent.toPrecision(14)}%`;
     $('goal-count').title = `Осталось ${new Intl.NumberFormat('ru-RU').format(GOAL - exactAdmitted)} человек`;
+    // Глобальная шкала всегда показывает долю от общей цели 8,2 млрд.
     const progress = $('goal-progress');
     progress.style.width = `${Math.max(0, Math.min(100, percent))}%`;
-    progress.setAttribute('aria-valuenow', String(percent));
-    progress.setAttribute('aria-valuetext', `${percentText} — ${exactCount} из ${exactGoal} человек`);
+    const progressTrack = progress.parentElement;
+    progressTrack.setAttribute('aria-valuenow', String(percent));
+    progressTrack.setAttribute('aria-valuetext', `${percentText} — ${exactCount} из ${exactGoal} человек`);
     $('capacity-value').textContent = `≈${seatsPerRotation().toFixed(1)} чел. / оборот`;
     if ($('capacity-people')) $('capacity-people').textContent = `${getPassengerCapacity()} чел.`;
     $('ticket-value').textContent = `$${state.ticket.toFixed(2)}`;
