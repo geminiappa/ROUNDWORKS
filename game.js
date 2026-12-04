@@ -1160,7 +1160,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     $('rpm-value').innerHTML = `${(Math.abs(getEffectiveVelocity()) / (Math.PI * 2)).toFixed(2)} <small>об/с</small>`;
     // Точный прогресс: процент всегда вычисляется от реальной глобальной цели.
     // 12 знаков после запятой позволяют увидеть даже вклад одного человека.
-    const exactAdmitted = Math.min(GOAL, Math.max(0, Math.floor(Number(state.admitted) || 0)));
+    const exactAdmitted = Math.min(GOAL, Math.max(0, Math.floor(Number(state.lifetimeAdmitted ?? state.admitted) || 0)));
     const percent = exactAdmitted / GOAL * 100;
     const percentText = percent === 0
       ? '0%'
@@ -1175,6 +1175,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     // Глобальная шкала всегда показывает долю от общей цели 8,2 млрд.
     const progress = $('goal-progress');
     progress.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    // При первых посетителях реальная доля слишком мала для отображения —
+    // оставляем тонкий видимый маркер, не меняя числовой процент.
+    progress.style.minWidth = exactAdmitted > 0 && percent < 0.04 ? '3px' : '0';
     const progressTrack = progress.parentElement;
     progressTrack.setAttribute('aria-valuenow', String(percent));
     progressTrack.setAttribute('aria-valuetext', `${percentText} — ${exactCount} из ${exactGoal} человек`);
